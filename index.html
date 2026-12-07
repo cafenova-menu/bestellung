@@ -104,6 +104,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .eqty{display:flex;align-items:center;gap:14px;font-size:22px}.eqty button{width:52px;height:52px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:26px}
 .eqty button:disabled{opacity:.3}
 .hint{font-size:14px;color:var(--soft);margin:0}
+.exl{font-size:13px;font-weight:700;color:var(--soft);margin-bottom:-4px}
+.chips.ex button.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .pfoot{border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px;background:var(--card)}
 .sum{display:flex;justify-content:space-between;font-size:15px;color:var(--soft)}
 .sum b{color:var(--ink);font-size:18px}
@@ -194,20 +196,28 @@ const LATE_MIN = 15;
 // 4) Schnell-Notizen beim Antippen von „Notiz“
 const NOTES = {
   food: ['ohne Zwiebeln','ohne Tomate','extra scharf','nicht scharf','extra Soße','ohne Soße','Fladenbrot statt Brötchen','zum Mitnehmen'],
-  drink: ['Hafermilch','laktosefrei','Kokosmilch','ohne Eis','kalt','warm','ohne Sahne','mit Sahne']
+  drink: ['ohne Eis','wenig Eis','kalt','warm','ohne Sahne','mit Sahne','extra heiß','zum Mitnehmen']
 };
+
+// 4b) Extras mit Aufpreis – erscheinen beim Antippen von „Notiz / Extra“ und werden zum Preis addiert.
+//     sec = Kategorien, only = (optional) nur bei diesen Artikeln, items = [Name, Aufpreis]
+const EXTRAS = [
+  {sec: ['Landbrote'], items: [['+ 2 Spiegeleier', 4], ['+ 2 Rührei', 4]]},
+  {sec: ['Waffeln & Croissants'], only: ['Waffel'], items: [['+ Nutella', 1], ['+ Beerengrütze', .5], ['+ Sahne', .5], ['+ Vanilleeis', .5]]},
+  {sec: ['Kaffee', 'Kaffee auf Eis', 'Kaffeekreationen', 'Matcha'], items: [['+ Hafermilch', .5], ['+ Laktosefreie Milch', .5], ['+ Kokosmilch', .5], ['+ Sirup Vanille', .5], ['+ Sirup Karamell', .5], ['+ Sirup Haselnuss', .5]]}
+];
 
 // 5) Speisekarte: [Nummer, Name, Preis]. Nummer darf leer ('') sein.
 const MENU = {
   speisen: [
     ['Frühstück', [[1,'Frühstück Herzhaft',10.5],[2,'Frühstück Süß',10.5],[3,'Kleines Frühstück',4.5],[4,'Türkisches Frühstück',10.5],[5,'Spezial Nova Teller',19.9]]],
     ['Eiergerichte', [[6,'Wrap-Tasche',7],[7,'Wrap-Pfanne',10.5],[8,'Eier-Wurst-Pfanne',9.5],[9,'Persisches Omelett',8],[10,'Persisches Rührei-Tomate',8.9],[11,'Eier mit Sucuk',8.5],[12,'Rührei',6.5],[13,'Spiegelei',7],[14,'Salat Bowl',10.5]]],
-    ['Landbrote', [[15,'Avocado Brot',10.5],[16,'Pesto Brot',9.5],[17,'Spiegelei/Rührei Brot',9.9],[18,'Mozzarella Brot',10.5],['','+ 2 Eier (Landbrot)',4]]],
+    ['Landbrote', [[15,'Avocado Brot',10.5],[16,'Pesto Brot',9.5],[17,'Spiegelei/Rührei Brot',9.9],[18,'Mozzarella Brot',10.5]]],
     ['Baguette', [[19,'Baguette Gouda',5],[20,'Baguette Salami',5.5],[21,'Baguette Kochschinken',5.5],[22,'Baguette Eier',5.5],[23,'Baguette Tomate Mozzarella',5.5],[24,'Baguette Sucuk',5.5],[25,'Baguette Thunfisch',6],[26,'Baguette Mexicano',6],[27,'Baguette Chicken Roasted',6],[28,'Baguette Hähnchen Pikant',6],[29,'Baguette Hähnchen Curry',6]]],
     ['Brötchen', [[30,'Brötchen Gouda',2],[31,'Brötchen Salami',2.5],[32,'Brötchen Thunfisch',2.5],[33,'Brötchen Kochschinken',2.5],[34,'Brötchen Gekochtes Ei',2.5]]],
     ['Panini', [[35,'Panini Salami',5.5],[36,'Panini Gouda',5.5],[37,'Panini Mozzarella',5.5],[38,'Panini Kochschinken',5.5],[39,'Panini Sucuk',5.5],[40,'Panini Thunfisch',5.5],[41,'Panini Hähnchen Pikant',5.5],[42,'Panini Hähnchen Curry',5.5]]],
     ['Mini Toast', [[43,'Mini Toast Salami',3],[44,'Mini Toast Cheddar',3],[45,'Mini Toast Kochschinken',3],[46,'Mini Toast Sucuk',3]]],
-    ['Waffeln & Croissants', [[47,'Waffel',5.5],['','+ Nutella',1],['','+ Beerengrütze',.5],['','+ Sahne',.5],['','+ Vanilleeis',.5],[48,'Croissant Süß Beerengrütze',5.5],[48,'Croissant Süß Nutella',5.5],[49,'Croissant Herzhaft Schinken/Salami',5.5],[49,'Croissant Herzhaft Ei',5.5]]]
+    ['Waffeln & Croissants', [[47,'Waffel',5.5],[48,'Croissant Süß Beerengrütze',5.5],[48,'Croissant Süß Nutella',5.5],[49,'Croissant Herzhaft Schinken/Salami',5.5],[49,'Croissant Herzhaft Ei',5.5]]]
   ],
   getraenke: [
     ['Kaffee', [['','Filterkaffee klein',2],['','Filterkaffee groß',2.5],['','Kaffee Crema klein',3],['','Kaffee Crema groß',3.5],['','Entkoffeiniert klein',3],['','Entkoffeiniert groß',3.5],['','Americano',3.4],['','Espresso',2.5],['','Doppio',3.5],['','Espresso Macchiato',3],['','Flat White',3.1],['','Milchkaffee',3.5],['','Cappuccino',3.5],['','Latte Macchiato',3.7]]],
@@ -216,8 +226,7 @@ const MENU = {
     ['Matcha', [['','Matcha',5],['','Iced Matcha',5],['','Iced Strawberry Matcha',6],['','Iced Mango Matcha',6.5],['','Iced Blueberry Matcha',6.5],['','Iced White Choc. Matcha',6]]],
     ['Milkshake', [['','Erdbeer-Milkshake',5],['','Oreo-Milkshake',5],['','Mango-Milkshake',5]]],
     ['Warme Getränke', [['','Kakao',3],['','Kakao mit Sahne',3.5],['','Heiße Milch mit Honig',2.7],['','Çay',1.7],['','Persischer Spezial-Çay',3],['','Grüner Apfel Tee',2],['','Frischer Minztee',3.5],['','Frischer Ingwertee',3.5],['','Masala Tee',3.5],['','Tee-Tablett',6],['','Beuteltee',1.7]]],
-    ['Erfrischung', [['','Eistee Pfirsich',3.5],['','Eistee Mango-Maracuja',3.5],['','Eistee Zitrone',3.5],['','Erdbeer-Limonade',2.5],['','Zitrone-Minze-Limonade',2.5],['','Orangen-Limonade',2.5],['','Pfirsich-Maracuja-Limonade',2.5]]],
-    ['Extras', [['','+ Hafermilch',.5],['','+ Laktosefreie Milch',.5],['','+ Kokosmilch',.5],['','+ Sirup Vanille',.5],['','+ Sirup Karamell',.5],['','+ Sirup Haselnuss',.5]]]
+    ['Erfrischung', [['','Eistee Pfirsich',3.5],['','Eistee Mango-Maracuja',3.5],['','Eistee Zitrone',3.5],['','Erdbeer-Limonade',2.5],['','Zitrone-Minze-Limonade',2.5],['','Orangen-Limonade',2.5],['','Pfirsich-Maracuja-Limonade',2.5]]]
   ]
 };
 // =============================================================
@@ -311,7 +320,11 @@ const saveDrafts = () => { for (const k in S.drafts) if (!S.drafts[k].length) de
 const openTables = () => { const set = new Set(Store.orders.map(o => o.table)); for (const k in S.drafts) if (S.drafts[k].length) set.add(k); return [...set].sort((a, b) => a.localeCompare(b, 'de', {numeric: true})); };
 const draft = t => (S.drafts[t] = S.drafts[t] || []);
 const ordersOf = t => Store.orders.filter(o => o.table === t).sort((a, b) => a.createdAt - b.createdAt);
-const lineSum = l => l.canceled ? 0 : l.p * l.qty;
+const exSum = l => (l.extras || []).reduce((s, e) => s + e.p, 0);
+const lineSum = l => l.canceled ? 0 : (l.p + exSum(l)) * l.qty;
+const details = l => [(l.extras || []).map(e => e.name).join(', '), l.note].filter(Boolean).join(' · ');
+const extrasFor = itemId => { const it = ITEMS.find(i => i.id === itemId); if (!it) return [];
+  return EXTRAS.filter(x => x.sec.includes(it.sec) && (!x.only || x.only.includes(it.name))).flatMap(x => x.items.map(([name, p]) => ({name, p}))); };
 const activeOf = (o, kind) => o.items.filter(i => i.kind === kind && !i.canceled);
 const activeFood = o => activeOf(o, 'food');
 // Stationen: wohin welche Artikel gehen
@@ -412,7 +425,7 @@ function renderMenu(){
 
 function addItem(it, note = ''){
   const d = draft(S.table);
-  const ex = d.find(l => l.itemId === it.id && l.note === note && !l.custom);
+  const ex = d.find(l => l.itemId === it.id && l.note === note && !(l.extras || []).length && !l.custom);
   if (ex) ex.qty++; else d.push({key: uid(), itemId: it.id, name: it.name, p: it.p, kind: it.kind, qty: 1, note});
   saveDrafts(); renderMenu(); renderPanel();
 }
@@ -434,15 +447,25 @@ function freeItem(){
   });
 }
 
+// Extras (mit Aufpreis) + Schnell-Notizen + Freitext – genutzt beim Entwurf und beim Bearbeiten
+function noteFields(kind, itemId, extras, note){
+  const ex = extrasFor(itemId), sel = new Set((extras || []).map(e => e.name));
+  return `${ex.length ? `<div class="exl">Extras mit Aufpreis</div><div class="chips ex">${ex.map(e => `<button data-x="${esc(e.name)}" data-p="${e.p}" class="${sel.has(e.name) ? 'on' : ''}">${esc(e.name)} · ${eur(e.p)}</button>`).join('')}</div>` : ''}
+    <div class="exl">Notiz</div><div class="chips">${(NOTES[kind] || []).map(c => `<button data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <textarea id="nt" rows="2" maxlength="120" placeholder="z. B. Belag: Thunfisch">${esc(note)}</textarea>`;
+}
+function bindNoteFields(box){
+  const ta = box.querySelector('#nt');
+  box.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { ta.value = ta.value ? ta.value.replace(/\s*$/, '') + ', ' + b.dataset.c : b.dataset.c; }));
+  box.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', () => b.classList.toggle('on')));
+  return () => ({note: ta.value.trim(), extras: [...box.querySelectorAll('[data-x].on')].map(b => ({name: b.dataset.x, p: +b.dataset.p}))});
+}
 function editNote(line){
-  const chips = NOTES[line.kind] || [];
-  dialog(`<h3>Notiz: ${esc(line.name)}</h3><div class="chips">${chips.map(c => `<button data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-    <textarea id="nt" rows="2" maxlength="120" placeholder="z. B. Belag: Thunfisch">${esc(line.note)}</textarea>
+  dialog(`<h3>${esc(line.name)}</h3>${noteFields(line.kind, line.itemId, line.extras, line.note)}
     <div class="drow"><button class="btn" id="nc">Abbrechen</button><button class="btn pri" id="no">Speichern</button></div>`, box => {
-    const ta = box.querySelector('#nt');
-    box.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { ta.value = ta.value ? ta.value.replace(/\s*$/, '') + ', ' + b.dataset.c : b.dataset.c; }));
+    const read = bindNoteFields(box);
     box.querySelector('#nc').addEventListener('click', closeDialog);
-    box.querySelector('#no').addEventListener('click', () => { line.note = ta.value.trim(); saveDrafts(); closeDialog(); renderPanel(); renderMenu(); });
+    box.querySelector('#no').addEventListener('click', () => { Object.assign(line, read()); saveDrafts(); closeDialog(); renderPanel(); renderMenu(); });
   });
 }
 
@@ -455,7 +478,7 @@ function renderPanel(){
   $('#pscroll').innerHTML = `<div class="ph"><h2>Neue Bestellung</h2><span>${d.reduce((s, l) => s + l.qty, 0)} Artikel</span></div>
     ${d.length ? d.map(l => `<div class="row" data-k="${l.key}"><div class="qty"><button data-a="-" aria-label="weniger">−</button><b>${l.qty}</b><button data-a="+" aria-label="mehr">+</button></div>
       <span class="nm">${esc(l.name)}${l.kind === 'food' ? '' : ' <span class="st g">Getränk</span>'}</span><span class="pr">${eur(lineSum(l))}</span>
-      <div class="note">${l.note ? '✎ ' + esc(l.note) : ''} <button class="notebtn" data-a="n">${l.note ? 'ändern' : '+ Notiz'}</button></div></div>`).join('')
+      <div class="note">${details(l) ? '✎ ' + esc(details(l)) : ''} <button class="notebtn" data-a="n">${details(l) ? 'ändern' : (extrasFor(l.itemId).length ? '+ Notiz / Extra' : '+ Notiz')}</button></div></div>`).join('')
       : '<p class="empty">Artikel links antippen, um sie hinzuzufügen.</p>'}
     <div class="sent"><div class="ph"><h2>Bereits bestellt</h2><span>${os.length ? eur(sentSum) : ''}</span></div>
     ${os.length ? os.map(o => {
@@ -463,7 +486,7 @@ function renderPanel(){
         const s = ST[k]; return !activeOf(o, k).length ? `<span class="st x">${s.plural} storniert</span>` : o[s.field] === 'done' ? `<span class="st d">${s.done}</span>` : `<span class="st k">${s.doing}</span>`; }).join(' ');
       return `<div class="round"><div class="rh"><span>${hm(o.createdAt)} Uhr</span>${st}</div>${o.items.map((i, ix) => `
         <div class="srow ${i.served ? 'done' : ''} ${i.canceled ? 'cx' : ''}">${i.canceled ? '<span class="x">✕</span>' : `<input type="checkbox" id="c${o.id}${ix}" data-o="${o.id}" data-i="${ix}" ${i.served ? 'checked' : ''} aria-label="serviert">`}
-        <label ${i.canceled ? '' : `for="c${o.id}${ix}"`}><span>${i.qty}× ${esc(i.name)}${i.kind === 'drink' ? ' <span class="st g">Getränk</span>' : ''}${i.canceled ? ' <span class="st x">storniert</span>' : i.changed ? ' <span class="st c">geändert</span>' : ''}</span>${i.note ? `<small>${esc(i.note)}</small>` : ''}</label>
+        <label ${i.canceled ? '' : `for="c${o.id}${ix}"`}><span>${i.qty}× ${esc(i.name)}${i.kind === 'drink' ? ' <span class="st g">Getränk</span>' : ''}${i.canceled ? ' <span class="st x">storniert</span>' : i.changed ? ' <span class="st c">geändert</span>' : ''}</span>${details(i) ? `<small>${esc(details(i))}</small>` : ''}</label>
         <button class="ed" data-eo="${o.id}" data-ei="${ix}" aria-label="Bearbeiten">✎</button></div>`).join('')}</div>`; }).join('')
       : '<p class="empty">Noch nichts gesendet.</p>'}</div>`;
   $('#pscroll').scrollTop = scroll;
@@ -495,30 +518,29 @@ function editSent(oid, ix){
   const hint = cooked ? `Die ${S2.name} hat das schon fertig gemeldet. Weniger oder Storno geht, für mehr bitte neu bestellen.` : `Die ${S2.name} sieht die Änderung sofort.`;
   dialog(`<h3>${esc(it.name)}</h3><p class="hint">${hint}</p>
     ${it.canceled ? '<p class="err">Dieser Artikel ist storniert.</p>' : `<div class="eqty"><button id="em" aria-label="weniger">−</button><b id="eq">${qty}</b><button id="ep" aria-label="mehr">+</button></div>
-    ${cooked ? '' : `<div class="chips">${(NOTES[it.kind] || []).map(c => `<button data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div><textarea id="et" rows="2" maxlength="120" placeholder="Notiz">${esc(it.note)}</textarea>`}`}
+    ${cooked ? '' : noteFields(it.kind, it.itemId, it.extras, it.note)}`}
     <div class="drow">${it.canceled ? '<button class="btn" id="er">Wiederherstellen</button>' : '<button class="btn danger" id="ex">Stornieren</button>'}<span style="flex:1"></span>
     <button class="btn" id="ec">Abbrechen</button>${it.canceled ? '' : '<button class="btn pri" id="es">Speichern</button>'}</div>`, box => {
-    const q = box.querySelector('#eq'), m = box.querySelector('#em'), p = box.querySelector('#ep'), ta = box.querySelector('#et');
+    const q = box.querySelector('#eq'), m = box.querySelector('#em'), p = box.querySelector('#ep'), read = box.querySelector('#nt') ? bindNoteFields(box) : null;
     const sync = () => { if (!q) return; q.textContent = qty; m.disabled = qty <= 1; p.disabled = cooked && qty >= it.qty; };
     m && m.addEventListener('click', () => { qty = Math.max(1, qty - 1); sync(); });
     p && p.addEventListener('click', () => { qty++; sync(); });
-    box.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { ta.value = ta.value ? ta.value.replace(/\s*$/, '') + ', ' + b.dataset.c : b.dataset.c; }));
     sync();
     const save = (patch, msg) => { const items = o.items.map((x, j) => j === ix ? {...x, ...patch, changed: true, changedAt: Date.now()} : x); Store.update(o.id, {items}); closeDialog(); toast(msg, true); };
     box.querySelector('#ec').addEventListener('click', closeDialog);
     box.querySelector('#ex')?.addEventListener('click', () => save({canceled: true, served: false}, `${it.name} storniert` + (!cooked ? ` – ${S2.name} informiert` : '')));
     box.querySelector('#er')?.addEventListener('click', () => save({canceled: false}, `${it.name} wiederhergestellt`));
     box.querySelector('#es')?.addEventListener('click', () => {
-      const note = ta ? ta.value.trim() : it.note;
-      if (qty === it.qty && note === it.note) return closeDialog();
-      save({qty, note}, `${it.name} geändert` + (!cooked ? ` – ${S2.name} informiert` : ''));
+      const {note, extras} = read ? read() : {note: it.note, extras: it.extras || []};
+      if (qty === it.qty && note === it.note && JSON.stringify(extras) === JSON.stringify(it.extras || [])) return closeDialog();
+      save({qty, note, extras}, `${it.name} geändert` + (!cooked ? ` – ${S2.name} informiert` : ''));
     });
   });
 }
 
 async function sendOrder(){
   const t = S.table, d = draft(t); if (!d.length) return;
-  const items = d.map(l => ({name: l.name, p: l.p, qty: l.qty, note: l.note, kind: l.kind, served: false}));
+  const items = d.map(l => ({name: l.name, itemId: l.itemId || null, p: l.p, extras: l.extras || [], qty: l.qty, note: l.note, kind: l.kind, served: false}));
   const hasFood = items.some(i => i.kind === 'food'), hasDrink = items.some(i => i.kind === 'drink');
   $('#send').disabled = true;
   try {
@@ -561,7 +583,7 @@ function renderStation(kind){
   const st = ST[kind], f = st.field;
   const open = Store.orders.filter(o => o[f] === 'new').sort((a, b) => a.createdAt - b.createdAt);
   const ids = new Set(open.map(o => o.id));
-  const sig = o => JSON.stringify(o.items.filter(i => i.kind === kind).map(i => [i.qty, i.note, !!i.canceled]));
+  const sig = o => JSON.stringify(o.items.filter(i => i.kind === kind).map(i => [i.qty, i.note, i.extras || [], !!i.canceled]));
   const fresh = K.known ? open.filter(o => !K.known.has(o.id) || K.sig[o.id] !== sig(o)) : [];
   if (fresh.length) beep(kind === 'drink' ? [1047, 784] : [880, 1175]);
   K.known = ids; K.sig = Object.fromEntries(open.map(o => [o.id, sig(o)]));
@@ -570,7 +592,7 @@ function renderStation(kind){
     return `<article class="bon ${late ? 'late' : ''} ${fresh.includes(o) ? 'fresh' : ''}"><header><b>Tisch ${esc(o.table)}</b><span>${hm(o.createdAt)} Uhr<br>${m < 1 ? 'gerade eben' : 'vor ' + m + ' min'}</span></header>
       <ul>${o.items.filter(i => i.kind === kind).map(i => i.canceled
         ? `<li class="cx"><s>${i.qty}× ${esc(i.name)}</s><em>STORNO</em></li>`
-        : `<li class="${i.changed ? 'ch' : ''}">${i.qty}× ${esc(i.name)}${i.changed ? '<em>GEÄNDERT</em>' : ''}${i.note ? `<i>→ ${esc(i.note)}</i>` : ''}</li>`).join('')}</ul>
+        : `<li class="${i.changed ? 'ch' : ''}">${i.qty}× ${esc(i.name)}${i.changed ? '<em>GEÄNDERT</em>' : ''}${details(i) ? `<i>→ ${esc(details(i))}</i>` : ''}</li>`).join('')}</ul>
       <button class="btn ok" data-o="${o.id}">${activeOf(o, kind).length ? 'Fertig ✓' : 'Storno gesehen ✓'}</button></article>`; }).join('')
     : `<div class="kempty">Keine offenen ${st.plural} 🙂</div>`;
   $('#bons').querySelectorAll('[data-o]').forEach(b => b.addEventListener('click', () => {
