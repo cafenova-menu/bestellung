@@ -88,6 +88,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .srow label{flex:1;display:flex;flex-direction:column;cursor:pointer}
 .srow.done label{color:var(--soft);text-decoration:line-through}
 .srow small{color:var(--acc);text-decoration:none}
+.srow.cx label{color:var(--soft);text-decoration:line-through}
+.srow label .st{display:inline-block}
+.srow .x{width:30px;height:30px;flex:none;display:grid;place-items:center;color:var(--warn);font-weight:700}
+.ed{flex:none;width:44px;height:44px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:18px}
+.st.x{background:var(--warnbg);color:var(--warn)}.st.c{background:#fff1c9;color:#7a5a00}
+.eqty{display:flex;align-items:center;gap:14px;font-size:22px}.eqty button{width:52px;height:52px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:26px}
+.eqty button:disabled{opacity:.3}
+.hint{font-size:14px;color:var(--soft);margin:0}
 .pfoot{border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px;background:var(--card)}
 .sum{display:flex;justify-content:space-between;font-size:15px;color:var(--soft)}
 .sum b{color:var(--ink);font-size:18px}
@@ -121,6 +129,9 @@ body.k{background:#1b1815;color:#f3eadf}
 .bon ul{list-style:none;margin:0;padding:4px 16px 12px}
 .bon li{padding:8px 0;border-top:1px dashed #d9c9b4;font-size:20px;font-weight:500}
 .bon li:first-child{border-top:0}
+.bon li.cx{color:#a2907c}.bon li.cx s{text-decoration-thickness:2px}
+.bon li em{font-style:normal;font-size:13px;font-weight:700;padding:2px 7px;border-radius:6px;margin-left:6px;vertical-align:middle}
+.bon li.cx em{background:var(--warn);color:#fff}.bon li.ch em{background:#f0c27a;color:#1e1a16}
 .bon li i{display:block;font-style:normal;font-size:16px;color:var(--warn);font-weight:700}
 .bon .btn{margin:0 12px 12px;font-size:20px;min-height:58px;border-radius:12px}
 .kempty{text-align:center;color:#a79a8b;font-size:22px;padding:80px 20px}
@@ -267,16 +278,17 @@ const S = {table: null, g: 'speisen', sec: null, q: '', drafts: ls.get('nova-dra
 const saveDrafts = () => ls.set('nova-drafts', S.drafts);
 const draft = t => (S.drafts[t] = S.drafts[t] || []);
 const ordersOf = t => Store.orders.filter(o => o.table === t).sort((a, b) => a.createdAt - b.createdAt);
-const lineSum = l => l.p * l.qty;
+const lineSum = l => l.canceled ? 0 : l.p * l.qty;
+const activeFood = o => o.items.filter(i => i.kind === 'food' && !i.canceled);
 
 function renderTables(){
   $('#app').innerHTML = `${demoBar()}<div class="top"><span class="brand">CAFÉ NOVA</span><span class="grow"></span>
     ${Store.logout ? '<button class="btn" id="lo">Abmelden</button>' : ''}</div>
     <div class="tables">${TABLES.map(t => {
       const os = ordersOf(t), d = draft(t);
-      const open = os.flatMap(o => o.items).filter(i => !i.served).reduce((s, i) => s + i.qty, 0);
-      const ready = os.some(o => o.kitchen === 'done' && o.items.some(i => i.kind === 'food' && !i.served));
-      const cooking = os.some(o => o.kitchen === 'new');
+      const open = os.flatMap(o => o.items).filter(i => !i.served && !i.canceled).reduce((s, i) => s + i.qty, 0);
+      const ready = os.some(o => o.kitchen === 'done' && activeFood(o).some(i => !i.served));
+      const cooking = os.some(o => o.kitchen === 'new' && activeFood(o).length);
       const cls = ready ? 'ready' : (os.length ? 'busy' : '');
       const tag = ready ? '<span class="tag">Essen fertig!</span>' : cooking ? '<span class="tag">in der Küche</span>' : d.length ? '<span class="tag">Entwurf</span>' : '';
       return `<button class="tbl ${cls}" data-t="${esc(t)}"><small>Tisch</small><b>${esc(t)}</b>
@@ -365,11 +377,12 @@ function renderPanel(){
       : '<p class="empty">Artikel links antippen, um sie hinzuzufügen.</p>'}
     <div class="sent"><div class="ph"><h2>Bereits bestellt</h2><span>${os.length ? eur(sentSum) : ''}</span></div>
     ${os.length ? os.map(o => {
-      const hasFood = o.items.some(i => i.kind === 'food');
-      const st = !hasFood ? '' : o.kitchen === 'done' ? '<span class="st d">Essen fertig</span>' : '<span class="st k">in der Küche</span>';
+      const hadFood = o.items.some(i => i.kind === 'food'), hasFood = activeFood(o).length;
+      const st = !hadFood ? '' : !hasFood ? '<span class="st x">storniert</span>' : o.kitchen === 'done' ? '<span class="st d">Essen fertig</span>' : '<span class="st k">in der Küche</span>';
       return `<div class="round"><div class="rh"><span>${hm(o.createdAt)} Uhr</span>${st}</div>${o.items.map((i, ix) => `
-        <div class="srow ${i.served ? 'done' : ''}"><input type="checkbox" id="c${o.id}${ix}" data-o="${o.id}" data-i="${ix}" ${i.served ? 'checked' : ''}>
-        <label for="c${o.id}${ix}"><span>${i.qty}× ${esc(i.name)}${i.kind === 'drink' ? ' <span class="st g">Getränk</span>' : ''}</span>${i.note ? `<small>${esc(i.note)}</small>` : ''}</label></div>`).join('')}</div>`; }).join('')
+        <div class="srow ${i.served ? 'done' : ''} ${i.canceled ? 'cx' : ''}">${i.canceled ? '<span class="x">✕</span>' : `<input type="checkbox" id="c${o.id}${ix}" data-o="${o.id}" data-i="${ix}" ${i.served ? 'checked' : ''} aria-label="serviert">`}
+        <label ${i.canceled ? '' : `for="c${o.id}${ix}"`}><span>${i.qty}× ${esc(i.name)}${i.kind === 'drink' ? ' <span class="st g">Getränk</span>' : ''}${i.canceled ? ' <span class="st x">storniert</span>' : i.changed ? ' <span class="st c">geändert</span>' : ''}</span>${i.note ? `<small>${esc(i.note)}</small>` : ''}</label>
+        <button class="ed" data-eo="${o.id}" data-ei="${ix}" aria-label="Bearbeiten">✎</button></div>`).join('')}</div>`; }).join('')
       : '<p class="empty">Noch nichts gesendet.</p>'}</div>`;
   $('#pscroll').scrollTop = scroll;
   $('#pfoot').innerHTML = `<div class="sum"><span>Neu: ${eur(draftSum)}</span><span>Tisch gesamt: <b>${eur(sentSum + draftSum)}</b></span></div>
@@ -385,8 +398,38 @@ function renderPanel(){
     const o = Store.orders.find(x => x.id === c.dataset.o); if (!o) return;
     const items = o.items.map((i, ix) => ix === +c.dataset.i ? {...i, served: c.checked} : i); Store.update(o.id, {items});
   }));
+  $('#pscroll').querySelectorAll('.ed').forEach(b => b.addEventListener('click', () => editSent(b.dataset.eo, +b.dataset.ei)));
   $('#send').addEventListener('click', sendOrder);
   $('#close')?.addEventListener('click', closeTable);
+}
+
+function editSent(oid, ix){
+  const o = Store.orders.find(x => x.id === oid); if (!o) return;
+  const it = o.items[ix], food = it.kind === 'food';
+  const cooked = food && o.kitchen === 'done';   // Küche hat schon fertig gemeldet
+  let qty = it.qty;
+  const hint = !food ? 'Getränk – nur auf dem Tablet.' : cooked ? 'Die Küche hat das schon fertig gemeldet. Weniger oder Storno geht, für mehr Portionen bitte neu bestellen.' : 'Die Küche sieht die Änderung sofort.';
+  dialog(`<h3>${esc(it.name)}</h3><p class="hint">${hint}</p>
+    ${it.canceled ? '<p class="err">Dieser Artikel ist storniert.</p>' : `<div class="eqty"><button id="em" aria-label="weniger">−</button><b id="eq">${qty}</b><button id="ep" aria-label="mehr">+</button></div>
+    ${cooked ? '' : `<div class="chips">${(NOTES[it.kind] || []).map(c => `<button data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div><textarea id="et" rows="2" maxlength="120" placeholder="Notiz">${esc(it.note)}</textarea>`}`}
+    <div class="drow">${it.canceled ? '<button class="btn" id="er">Wiederherstellen</button>' : '<button class="btn danger" id="ex">Stornieren</button>'}<span style="flex:1"></span>
+    <button class="btn" id="ec">Abbrechen</button>${it.canceled ? '' : '<button class="btn pri" id="es">Speichern</button>'}</div>`, box => {
+    const q = box.querySelector('#eq'), m = box.querySelector('#em'), p = box.querySelector('#ep'), ta = box.querySelector('#et');
+    const sync = () => { if (!q) return; q.textContent = qty; m.disabled = qty <= 1; p.disabled = cooked && qty >= it.qty; };
+    m && m.addEventListener('click', () => { qty = Math.max(1, qty - 1); sync(); });
+    p && p.addEventListener('click', () => { qty++; sync(); });
+    box.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { ta.value = ta.value ? ta.value.replace(/\s*$/, '') + ', ' + b.dataset.c : b.dataset.c; }));
+    sync();
+    const save = (patch, msg) => { const items = o.items.map((x, j) => j === ix ? {...x, ...patch, changed: true, changedAt: Date.now()} : x); Store.update(o.id, {items}); closeDialog(); toast(msg, true); };
+    box.querySelector('#ec').addEventListener('click', closeDialog);
+    box.querySelector('#ex')?.addEventListener('click', () => save({canceled: true, served: false}, `${it.name} storniert` + (food && !cooked ? ' – Küche informiert' : '')));
+    box.querySelector('#er')?.addEventListener('click', () => save({canceled: false}, `${it.name} wiederhergestellt`));
+    box.querySelector('#es')?.addEventListener('click', () => {
+      const note = ta ? ta.value.trim() : it.note;
+      if (qty === it.qty && note === it.note) return closeDialog();
+      save({qty, note}, `${it.name} geändert` + (food && !cooked ? ' – Küche informiert' : ''));
+    });
+  });
 }
 
 async function sendOrder(){
@@ -405,7 +448,7 @@ async function sendOrder(){
 function closeTable(){
   const t = S.table, os = ordersOf(t);
   const sum = os.flatMap(o => o.items).reduce((s, l) => s + lineSum(l), 0);
-  const cooking = os.some(o => o.kitchen === 'new');
+  const cooking = os.some(o => o.kitchen === 'new' && activeFood(o).length);
   dialog(`<h3>Tisch ${esc(t)} abschließen?</h3><p>Summe laut Bestellungen: <b>${eur(sum)}</b></p>
     ${cooking ? '<p class="err">Achtung: Die Küche hat noch nicht alle Speisen dieses Tisches fertig gemeldet.</p>' : ''}
     <p class="empty">Danach ist der Tisch wieder frei. Abkassieren bitte über die Kasse.</p>
@@ -416,7 +459,7 @@ function closeTable(){
 }
 
 // ======================= KÜCHE =======================
-const K = {known: null, undo: []};
+const K = {known: null, sig: {}, undo: []};
 function renderKitchenShell(){
   document.body.className = 'k';
   $('#app').innerHTML = `${demoBar()}<div class="top"><span class="brand" style="color:#f3eadf">CAFÉ NOVA</span><h1>Küche</h1><span class="grow"></span><span id="kcount"></span><span class="clock" id="clock"></span></div>
@@ -430,14 +473,17 @@ function renderKitchen(){
   if (!$('#bons')) return;
   const open = Store.orders.filter(o => o.kitchen === 'new').sort((a, b) => a.createdAt - b.createdAt);
   const ids = new Set(open.map(o => o.id));
-  const fresh = K.known ? open.filter(o => !K.known.has(o.id)) : [];
+  const sig = o => JSON.stringify(o.items.filter(i => i.kind === 'food').map(i => [i.qty, i.note, !!i.canceled]));
+  const fresh = K.known ? open.filter(o => !K.known.has(o.id) || K.sig[o.id] !== sig(o)) : [];
   if (fresh.length) beep();
-  K.known = ids;
+  K.known = ids; K.sig = Object.fromEntries(open.map(o => [o.id, sig(o)]));
   $('#kcount').textContent = open.length ? `${open.length} offen` : '';
   $('#bons').innerHTML = open.length ? open.map(o => { const m = mins(o.createdAt), late = m >= LATE_MIN;
     return `<article class="bon ${late ? 'late' : ''} ${fresh.includes(o) ? 'fresh' : ''}"><header><b>Tisch ${esc(o.table)}</b><span>${hm(o.createdAt)} Uhr<br>${m < 1 ? 'gerade eben' : 'vor ' + m + ' min'}</span></header>
-      <ul>${o.items.filter(i => i.kind === 'food').map(i => `<li>${i.qty}× ${esc(i.name)}${i.note ? `<i>→ ${esc(i.note)}</i>` : ''}</li>`).join('')}</ul>
-      <button class="btn ok" data-o="${o.id}">Fertig ✓</button></article>`; }).join('')
+      <ul>${o.items.filter(i => i.kind === 'food').map(i => i.canceled
+        ? `<li class="cx"><s>${i.qty}× ${esc(i.name)}</s><em>STORNO</em></li>`
+        : `<li class="${i.changed ? 'ch' : ''}">${i.qty}× ${esc(i.name)}${i.changed ? '<em>GEÄNDERT</em>' : ''}${i.note ? `<i>→ ${esc(i.note)}</i>` : ''}</li>`).join('')}</ul>
+      <button class="btn ok" data-o="${o.id}">${activeFood(o).length ? 'Fertig ✓' : 'Storno gesehen ✓'}</button></article>`; }).join('')
     : '<div class="kempty">Keine offenen Bestellungen 🙂</div>';
   $('#bons').querySelectorAll('[data-o]').forEach(b => b.addEventListener('click', () => {
     const o = Store.orders.find(x => x.id === b.dataset.o); if (!o) return;
@@ -456,7 +502,7 @@ const prevDone = new Set();
 Store.on(orders => {
   if (isKitchen()) return renderKitchen();
   // Tablet: Hinweis, wenn die Küche etwas fertig meldet
-  for (const o of orders) if (o.kitchen === 'done' && !prevDone.has(o.id)) { if (prevDone.size || Started.once) { toast(`Tisch ${o.table}: Essen ist fertig!`, true); beep([988, 1319, 1568]); } }
+  for (const o of orders) if (o.kitchen === 'done' && activeFood(o).length && !prevDone.has(o.id)) { if (prevDone.size || Started.once) { toast(`Tisch ${o.table}: Essen ist fertig!`, true); beep([988, 1319, 1568]); } }
   prevDone.clear(); orders.filter(o => o.kitchen === 'done').forEach(o => prevDone.add(o.id)); Started.once = true;
   if (S.table) renderPanel(); else if ($('.tables')) renderTables();
 });
