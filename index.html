@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Café Nova – Bestellungen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: ruhiges Arbeitswerkzeug im Stil von Café Nova – schnell, groß, eindeutig
+IDEA: der Bestellblock des Kellners und der Bon an der Küchenschiene
+PICTURE: Tischplan als große Kacheln; Küche als Reihe von Bons
+COLOUR and TYPE: Creme #f6efe4, Tinte #1e1a16, Akzent Karamell #8a6a45, Grün = fertig, Rot = wartet lange; Cormorant für Titel, DM Sans für alles Bedienbare
+LAYOUT: Tablet quer: Karte links, Bestellung rechts; Küche dunkel mit hellen Bons
+*/
+:root{--bg:#f6efe4;--card:#fffaf2;--ink:#1e1a16;--soft:#6b5f54;--line:#e2d4c2;--acc:#8a6a45;--ok:#2f7a45;--okbg:#e3f1e5;--warn:#b0452f;--warnbg:#f8e4dd}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "DM Sans",system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hide{display:none!important}
+.brand{font:700 26px/1 "Cormorant Garamond",serif;letter-spacing:.14em}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 16px;min-height:48px;font-weight:500}
+.btn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.pri:disabled{opacity:.35;cursor:default}
+.btn.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+.btn.danger{color:var(--warn);border-color:#e7c0b4}
+.demo{background:#fff3d6;border-bottom:1px solid #ecd9a8;color:#6d5310;font-size:14px;padding:7px 16px;text-align:center}
+/* top bar */
+.top{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5}
+.top .grow{flex:1}
+.top h1{margin:0;font:700 30px/1 "Cormorant Garamond",serif}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--card)}
+.seg button{border:0;background:none;border-radius:999px;padding:8px 18px;min-height:42px;font-weight:700}
+.seg button.on{background:var(--ink);color:#fff}
+.search{width:220px;font:16px "DM Sans",sans-serif;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+/* tables */
+.tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;padding:18px}
+.tbl{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:128px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--card);text-align:left}
+.tbl b{font:700 34px/1 "Cormorant Garamond",serif}
+.tbl small{color:var(--soft);font-size:14px}
+.tbl.busy{border:2px solid var(--acc)}
+.tbl.ready{border:2px solid var(--ok);background:var(--okbg)}
+.tbl .tag{font-size:13px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--line)}
+.tbl.ready .tag{background:var(--ok);color:#fff}
+/* order screen */
+.order{display:grid;grid-template-columns:minmax(0,1fr) 380px;height:calc(100vh - 73px);height:calc(100dvh - 73px)}
+.menu{overflow:auto;padding:14px 18px 30px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chips button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;min-height:40px;font-size:15px}
+.chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.sec{font:700 22px "Cormorant Garamond",serif;margin:18px 0 8px;letter-spacing:.04em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.it{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-height:86px;padding:11px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);text-align:left;position:relative}
+.it:active{transform:scale(.97)}
+.it .nm{font-weight:500;line-height:1.2}
+.it .pr{color:var(--soft);font-size:14px;display:flex;justify-content:space-between}
+.it .cnt{position:absolute;top:-7px;right:-7px;background:var(--ink);color:#fff;font-size:13px;font-weight:700;min-width:26px;height:26px;border-radius:13px;display:grid;place-items:center;padding:0 6px}
+.it.free{border-style:dashed;color:var(--acc);align-items:center;justify-content:center;font-weight:700}
+.panel{border-left:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;overflow:hidden}
+.pscroll{flex:1;overflow:auto;padding:14px 16px}
+.ph{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0 8px}
+.ph h2{margin:0;font:700 22px "Cormorant Garamond",serif}
+.ph span{color:var(--soft);font-size:14px}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 0;border-bottom:1px dotted var(--line)}
+.qty{display:flex;align-items:center;gap:4px}
+.qty button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:20px;line-height:1}
+.qty b{min-width:22px;text-align:center}
+.row .nm{font-weight:500}
+.row .note{grid-column:2/4;font-size:14px;color:var(--acc)}
+.row .pr{white-space:nowrap;font-variant-numeric:tabular-nums}
+.notebtn{border:0;background:none;color:var(--soft);font-size:14px;text-decoration:underline;padding:4px 0;text-align:left;min-height:32px}
+.empty{color:var(--soft);font-size:15px;padding:8px 0 4px}
+.sent{margin-top:18px}
+.round{border:1px solid var(--line);border-radius:14px;padding:6px 12px 8px;margin-bottom:10px;background:#fff}
+.round .rh{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);padding:4px 0}
+.st{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.st.k{background:#f3e6d3;color:#7a5a2f}.st.d{background:var(--ok);color:#fff}.st.g{background:#e9e3f3;color:#4e3f73}
+.srow{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px dotted var(--line)}
+.srow:first-of-type{border-top:0}
+.srow input{appearance:none;-webkit-appearance:none;margin:0;width:30px;height:30px;flex:none;border:2px solid #cdbba5;border-radius:8px;background:#fff;display:grid;place-items:center;cursor:pointer}
+.srow input:checked{background:var(--ok);border-color:var(--ok)}
+.srow input:checked::after{content:"✓";color:#fff;font-weight:700;font-size:18px;line-height:1}
+.srow label{flex:1;display:flex;flex-direction:column;cursor:pointer}
+.srow.done label{color:var(--soft);text-decoration:line-through}
+.srow small{color:var(--acc);text-decoration:none}
+.pfoot{border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px;background:var(--card)}
+.sum{display:flex;justify-content:space-between;font-size:15px;color:var(--soft)}
+.sum b{color:var(--ink);font-size:18px}
+.fine{font-size:12px;color:var(--soft);text-align:center}
+@media(max-width:820px){.order{grid-template-columns:1fr;height:auto}.panel{border-left:0;border-top:1px solid var(--line)}.search{width:150px}}
+/* dialog + toast */
+.dlg{position:fixed;inset:0;background:rgba(30,26,22,.5);display:grid;place-items:center;z-index:50;padding:16px}
+.dbox{background:var(--card);border-radius:18px;padding:20px;width:min(460px,100%);display:grid;gap:12px;max-height:90vh;overflow:auto}
+.dbox h3{margin:0;font:700 26px "Cormorant Garamond",serif}
+.dbox input,.dbox textarea{width:100%;font:16px "DM Sans",sans-serif;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.dbox .chips{margin:0}
+.drow{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.err{color:var(--warn);font-size:14px;min-height:1em}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:14px 22px;border-radius:14px;font-weight:500;z-index:60;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:90vw}
+.toast.ok{background:var(--ok)}
+/* kitchen */
+body.k{background:#1b1815;color:#f3eadf}
+.k .top{background:#1b1815;border-color:#3a332b}
+.k .top h1{color:#f3eadf}
+.k .clock{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.bons{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;padding:18px;align-items:start}
+.bon{background:#fbf5ea;color:#1e1a16;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;border-top:10px solid var(--acc)}
+.bon.late{border-top-color:var(--warn)}
+.bon.fresh{animation:pop 1s ease 3}
+@keyframes pop{50%{box-shadow:0 0 0 6px #f0c27a}}
+@media(prefers-reduced-motion:reduce){.bon.fresh{animation:none}}
+.bon header{display:flex;justify-content:space-between;align-items:baseline;padding:12px 16px 6px}
+.bon header b{font:700 42px/1 "Cormorant Garamond",serif}
+.bon header span{font-size:15px;color:var(--soft);text-align:right}
+.bon.late header span{color:var(--warn);font-weight:700}
+.bon ul{list-style:none;margin:0;padding:4px 16px 12px}
+.bon li{padding:8px 0;border-top:1px dashed #d9c9b4;font-size:20px;font-weight:500}
+.bon li:first-child{border-top:0}
+.bon li i{display:block;font-style:normal;font-size:16px;color:var(--warn);font-weight:700}
+.bon .btn{margin:0 12px 12px;font-size:20px;min-height:58px;border-radius:12px}
+.kempty{text-align:center;color:#a79a8b;font-size:22px;padding:80px 20px}
+.kdone{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:6px 18px 24px;color:#a79a8b;font-size:15px}
+.kdone button{border:1px solid #4a4037;background:#2a251f;color:#f3eadf;border-radius:999px;padding:8px 14px;min-height:42px}
+.start{position:fixed;inset:0;background:#1b1815;display:grid;place-items:center;z-index:40;text-align:center;padding:20px}
+.start .btn{font-size:22px;min-height:64px;padding:0 34px;margin-top:20px}
+.login{display:grid;place-items:center;min-height:100vh;padding:20px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="dlg" class="dlg hide" role="dialog" aria-modal="true"><div class="dbox" id="dbox"></div></div>
+<div id="toast" class="toast hide" role="status"></div>
+
+<script type="module">
+// ======================= EINSTELLUNGEN =======================
+// 1) Firebase: nach der Einrichtung hier die Konfiguration einfügen (siehe ANLEITUNG.md).
+//    Solange hier null steht, läuft die App im Demo-Modus (Daten nur auf diesem Gerät).
+const FIREBASE_CONFIG = null;
+
+// 2) Tische: Namen der Tische. Einfach Einträge ändern, hinzufügen oder löschen.
+const TABLES = ['1','2','3','4','5','6','7','8','9','10','11','12','13','14'];
+
+// 3) Ab wie vielen Minuten ein Bon in der Küche rot wird
+const LATE_MIN = 15;
+
+// 4) Schnell-Notizen beim Antippen von „Notiz“
+const NOTES = {
+  food: ['ohne Zwiebeln','ohne Tomate','extra scharf','nicht scharf','extra Soße','ohne Soße','Fladenbrot statt Brötchen','zum Mitnehmen'],
+  drink: ['Hafermilch','laktosefrei','Kokosmilch','ohne Eis','kalt','warm','ohne Sahne','mit Sahne']
+};
+
+// 5) Speisekarte: [Nummer, Name, Preis]. Nummer darf leer ('') sein.
+const MENU = {
+  speisen: [
+    ['Frühstück', [[1,'Frühstück Herzhaft',10.5],[2,'Frühstück Süß',10.5],[3,'Kleines Frühstück',4.5],[4,'Türkisches Frühstück',10.5],[5,'Spezial Nova Teller',19.9]]],
+    ['Eiergerichte', [[6,'Wrap-Tasche',7],[7,'Wrap-Pfanne',10.5],[8,'Eier-Wurst-Pfanne',9.5],[9,'Persisches Omelett',8],[10,'Persisches Rührei-Tomate',8.9],[11,'Eier mit Sucuk',8.5],[12,'Rührei',6.5],[13,'Spiegelei',7],[14,'Salat Bowl',10.5]]],
+    ['Landbrote', [[15,'Avocado Brot',10.5],[16,'Pesto Brot',9.5],[17,'Spiegelei/Rührei Brot',9.9],[18,'Mozzarella Brot',10.5],['','+ 2 Eier (Landbrot)',4]]],
+    ['Baguette', [[19,'Baguette Gouda',5],[20,'Baguette Salami',5.5],[21,'Baguette Kochschinken',5.5],[22,'Baguette Eier',5.5],[23,'Baguette Tomate Mozzarella',5.5],[24,'Baguette Sucuk',5.5],[25,'Baguette Thunfisch',6],[26,'Baguette Mexicano',6],[27,'Baguette Chicken Roasted',6],[28,'Baguette Hähnchen Pikant',6],[29,'Baguette Hähnchen Curry',6]]],
+    ['Brötchen', [[30,'Brötchen Gouda',2],[31,'Brötchen Salami',2.5],[32,'Brötchen Thunfisch',2.5],[33,'Brötchen Kochschinken',2.5],[34,'Brötchen Gekochtes Ei',2.5]]],
+    ['Panini', [[35,'Panini Salami',5.5],[36,'Panini Gouda',5.5],[37,'Panini Mozzarella',5.5],[38,'Panini Kochschinken',5.5],[39,'Panini Sucuk',5.5],[40,'Panini Thunfisch',5.5],[41,'Panini Hähnchen Pikant',5.5],[42,'Panini Hähnchen Curry',5.5]]],
+    ['Mini Toast', [[43,'Mini Toast Salami',3],[44,'Mini Toast Cheddar',3],[45,'Mini Toast Kochschinken',3],[46,'Mini Toast Sucuk',3]]],
+    ['Waffeln & Croissants', [[47,'Waffel',5.5],['','+ Nutella',1],['','+ Beerengrütze',.5],['','+ Sahne',.5],['','+ Vanilleeis',.5],[48,'Croissant Süß Beerengrütze',5.5],[48,'Croissant Süß Nutella',5.5],[49,'Croissant Herzhaft Schinken/Salami',5.5],[49,'Croissant Herzhaft Ei',5.5]]]
+  ],
+  getraenke: [
+    ['Kaffee', [['','Filterkaffee klein',2],['','Filterkaffee groß',2.5],['','Kaffee Crema klein',3],['','Kaffee Crema groß',3.5],['','Entkoffeiniert klein',3],['','Entkoffeiniert groß',3.5],['','Americano',3.4],['','Espresso',2.5],['','Doppio',3.5],['','Espresso Macchiato',3],['','Flat White',3.1],['','Milchkaffee',3.5],['','Cappuccino',3.5],['','Latte Macchiato',3.7]]],
+    ['Kaffee auf Eis', [['','Iced Americano',3.5],['','Iced Latte',4],['','Affogato',4],['','Strawberry Iced Latte',6]]],
+    ['Kaffeekreationen', [['','White Mocha',6],['','Mocha',6],['','Biscoff Latte',6],['','Oreo Iced Latte',6],['','Iced Kaffee',6],['','Caramel Macchiato',5]]],
+    ['Matcha', [['','Matcha',5],['','Iced Matcha',5],['','Iced Strawberry Matcha',6],['','Iced Mango Matcha',6.5],['','Iced Blueberry Matcha',6.5],['','Iced White Choc. Matcha',6]]],
+    ['Milkshake', [['','Erdbeer-Milkshake',5],['','Oreo-Milkshake',5],['','Mango-Milkshake',5]]],
+    ['Warme Getränke', [['','Kakao',3],['','Kakao mit Sahne',3.5],['','Heiße Milch mit Honig',2.7],['','Çay',1.7],['','Persischer Spezial-Çay',3],['','Grüner Apfel Tee',2],['','Frischer Minztee',3.5],['','Frischer Ingwertee',3.5],['','Masala Tee',3.5],['','Tee-Tablett',6],['','Beuteltee',1.7]]],
+    ['Erfrischung', [['','Eistee Pfirsich',3.5],['','Eistee Mango-Maracuja',3.5],['','Eistee Zitrone',3.5],['','Erdbeer-Limonade',2.5],['','Zitrone-Minze-Limonade',2.5],['','Orangen-Limonade',2.5],['','Pfirsich-Maracuja-Limonade',2.5]]],
+    ['Extras', [['','+ Hafermilch',.5],['','+ Laktosefreie Milch',.5],['','+ Kokosmilch',.5],['','+ Sirup Vanille',.5],['','+ Sirup Karamell',.5],['','+ Sirup Haselnuss',.5]]]
+  ]
+};
+// =============================================================
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur = v => (Math.round(v*100)/100).toFixed(2).replace('.', ',') + ' €';
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const hm = t => new Date(t).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});
+const mins = t => Math.max(0, Math.floor((Date.now() - t) / 60000));
+const ls = {get(k, d){try{return JSON.parse(localStorage.getItem(k)) ?? d}catch(e){return d}}, set(k, v){try{localStorage.setItem(k, JSON.stringify(v))}catch(e){}}};
+
+// Artikel-Liste mit IDs
+const ITEMS = [];
+for (const g of ['speisen','getraenke']) for (const [sec, list] of MENU[g]) for (const [n, name, p] of list)
+  ITEMS.push({id: g[0] + ITEMS.length, n, name, p, sec, g, kind: g === 'speisen' ? 'food' : 'drink'});
+
+// ======================= DATEN (Demo oder Firebase) =======================
+const Store = {orders: [], subs: [], on(f){this.subs.push(f)}, emit(){for (const f of this.subs) f(this.orders)}};
+
+function demoBackend(){
+  const KEY = 'nova-orders-v1';
+  let bc = null; try { bc = new BroadcastChannel('nova-orders'); } catch(e){}
+  const load = () => { Store.orders = ls.get(KEY, []).filter(o => !o.closed); Store.emit(); };
+  const save = list => { ls.set(KEY, list.slice(-300)); load(); try { bc && bc.postMessage(1); } catch(e){} };
+  const all = () => ls.get(KEY, []);
+  if (bc) bc.onmessage = load;
+  window.addEventListener('storage', e => { if (e.key === KEY) load(); });
+  Store.add = o => save([...all(), {...o, id: uid()}]);
+  Store.update = (id, patch) => save(all().map(o => o.id === id ? {...o, ...patch} : o));
+  Store.closeTable = t => save(all().map(o => o.table === t && !o.closed ? {...o, closed: true, closedAt: Date.now()} : o));
+  load();
+}
+
+async function firebaseBackend(){
+  const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const [{initializeApp}, F, A] = await Promise.all([import(V + 'firebase-app.js'), import(V + 'firebase-firestore.js'), import(V + 'firebase-auth.js')]);
+  const app = initializeApp(FIREBASE_CONFIG);
+  let db; try { db = F.initializeFirestore(app, {localCache: F.persistentLocalCache()}); } catch(e){ db = F.getFirestore(app); }
+  const auth = A.getAuth(app);
+  const col = F.collection(db, 'orders');
+  Store.add = o => F.addDoc(col, o);
+  Store.update = (id, patch) => F.updateDoc(F.doc(db, 'orders', id), patch);
+  Store.closeTable = async t => { const b = F.writeBatch(db); for (const o of Store.orders.filter(o => o.table === t)) b.update(F.doc(db, 'orders', o.id), {closed: true, closedAt: Date.now()}); await b.commit(); };
+  Store.logout = () => A.signOut(auth);
+  let unsub = null;
+  A.onAuthStateChanged(auth, user => {
+    if (unsub) { unsub(); unsub = null; }
+    if (!user) { showLogin(async (email, pw) => A.signInWithEmailAndPassword(auth, email, pw)); return; }
+    unsub = F.onSnapshot(F.query(col, F.where('closed', '==', false)), snap => {
+      Store.orders = snap.docs.map(d => ({id: d.id, ...d.data()})); Store.emit();
+    }, err => toast('Verbindungsfehler: ' + err.code));
+    start();
+  });
+}
+
+// ======================= TON & BILDSCHIRM =======================
+let ac = null;
+function unlockAudio(){ try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch(e){} }
+function beep(freqs = [880, 1175]){
+  if (!ac) return;
+  freqs.forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.connect(g); g.connect(ac.destination);
+    const t = ac.currentTime + i * .18; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.4, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .16); o.start(t); o.stop(t + .17); });
+}
+let wake = null;
+async function keepAwake(){ try { wake = await navigator.wakeLock.request('screen'); } catch(e){} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wake) keepAwake(); });
+
+// ======================= UI-HILFEN =======================
+let toastT;
+function toast(msg, ok){ const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (ok ? ' ok' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.className = 'toast hide', 3500); }
+function dialog(html, bind){ $('#dbox').innerHTML = html; $('#dlg').classList.remove('hide'); bind && bind($('#dbox')); const f = $('#dbox').querySelector('input,textarea'); f && setTimeout(() => f.focus(), 50); }
+function closeDialog(){ $('#dlg').classList.add('hide'); $('#dbox').innerHTML = ''; }
+$('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') closeDialog(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDialog(); });
+const DEMO = !FIREBASE_CONFIG;
+const demoBar = () => DEMO ? '<div class="demo">Demo-Modus: Bestellungen werden nur in diesem Browser gespeichert. Zum Testen die Küche in einem zweiten Tab öffnen (Adresse mit #kueche).</div>' : '';
+
+function showLogin(doLogin){
+  document.body.className = '';
+  $('#app').innerHTML = `<div class="login"><form class="dbox" id="lf"><div class="brand">CAFÉ NOVA</div><h3>Anmelden</h3>
+    <input id="le" type="email" placeholder="E-Mail" autocomplete="username" required><input id="lp" type="password" placeholder="Passwort" autocomplete="current-password" required>
+    <div class="err" id="lerr"></div><button class="btn pri">Anmelden</button></form></div>`;
+  $('#lf').addEventListener('submit', async e => { e.preventDefault(); $('#lerr').textContent = '';
+    try { await doLogin($('#le').value.trim(), $('#lp').value); } catch(err){ $('#lerr').textContent = 'Anmeldung fehlgeschlagen. E-Mail und Passwort prüfen.'; } });
+}
+
+// ======================= KELLNER-TABLET =======================
+const S = {table: null, g: 'speisen', sec: null, q: '', drafts: ls.get('nova-drafts', {})};
+const saveDrafts = () => ls.set('nova-drafts', S.drafts);
+const draft = t => (S.drafts[t] = S.drafts[t] || []);
+const ordersOf = t => Store.orders.filter(o => o.table === t).sort((a, b) => a.createdAt - b.createdAt);
+const lineSum = l => l.p * l.qty;
+
+function renderTables(){
+  $('#app').innerHTML = `${demoBar()}<div class="top"><span class="brand">CAFÉ NOVA</span><span class="grow"></span>
+    ${Store.logout ? '<button class="btn" id="lo">Abmelden</button>' : ''}</div>
+    <div class="tables">${TABLES.map(t => {
+      const os = ordersOf(t), d = draft(t);
+      const open = os.flatMap(o => o.items).filter(i => !i.served).reduce((s, i) => s + i.qty, 0);
+      const ready = os.some(o => o.kitchen === 'done' && o.items.some(i => i.kind === 'food' && !i.served));
+      const cooking = os.some(o => o.kitchen === 'new');
+      const cls = ready ? 'ready' : (os.length ? 'busy' : '');
+      const tag = ready ? '<span class="tag">Essen fertig!</span>' : cooking ? '<span class="tag">in der Küche</span>' : d.length ? '<span class="tag">Entwurf</span>' : '';
+      return `<button class="tbl ${cls}" data-t="${esc(t)}"><small>Tisch</small><b>${esc(t)}</b>
+        <small>${os.length ? `${open} offen · seit ${mins(os[0].createdAt)} min` : d.length ? 'noch nicht gesendet' : 'frei'}</small>${tag}</button>`;
+    }).join('')}</div>`;
+  $('#app').querySelectorAll('.tbl').forEach(b => b.addEventListener('click', () => { unlockAudio(); openTable(b.dataset.t); }));
+  $('#lo')?.addEventListener('click', () => Store.logout());
+}
+
+function openTable(t){
+  S.table = t; S.q = ''; S.sec = null;
+  $('#app').innerHTML = `${demoBar()}<div class="top"><button class="btn" id="back">← Tische</button><h1>Tisch ${esc(t)}</h1><span class="grow"></span>
+    <div class="seg"><button data-g="speisen">Speisen</button><button data-g="getraenke">Getränke</button></div>
+    <input class="search" id="q" type="search" placeholder="Suchen oder Nr." aria-label="Suchen"></div>
+    <div class="order"><div class="menu" id="menu"></div><aside class="panel"><div class="pscroll" id="pscroll"></div><div class="pfoot" id="pfoot"></div></aside></div>`;
+  $('#back').addEventListener('click', () => { S.table = null; renderTables(); });
+  $('#app').querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { S.g = b.dataset.g; S.sec = null; renderMenu(); }));
+  $('#q').addEventListener('input', e => { S.q = e.target.value.trim().toLowerCase(); renderMenu(); });
+  renderMenu(); renderPanel();
+}
+
+function renderMenu(){
+  $('#app').querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.g === S.g));
+  const secs = MENU[S.g].map(s => s[0]);
+  const d = draft(S.table);
+  const q = S.q;
+  let list = ITEMS.filter(i => q ? (String(i.n) === q || i.name.toLowerCase().includes(q)) : i.g === S.g && (!S.sec || i.sec === S.sec));
+  const groups = [...new Set(list.map(i => i.sec))];
+  const count = id => d.filter(l => l.itemId === id).reduce((s, l) => s + l.qty, 0);
+  $('#menu').innerHTML = (q ? '' : `<div class="chips"><button class="${!S.sec ? 'on' : ''}" data-s="">Alle</button>${secs.map(s => `<button class="${S.sec === s ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>`)
+    + groups.map(sec => `<div class="sec">${esc(sec)}</div><div class="grid">${list.filter(i => i.sec === sec).map(i => { const c = count(i.id);
+      return `<button class="it" data-id="${i.id}"><span class="nm">${esc(i.name)}</span><span class="pr"><span>${i.n ? 'Nr. ' + i.n : ''}</span><span>${eur(i.p)}</span></span>${c ? `<span class="cnt">${c}</span>` : ''}</button>`; }).join('')}</div>`).join('')
+    + (list.length ? '' : '<p class="empty">Nichts gefunden.</p>')
+    + `<div class="sec">Sonstiges</div><div class="grid"><button class="it free" id="free">+ Freier Eintrag</button></div>`;
+  $('#menu').querySelectorAll('.chips button').forEach(b => b.addEventListener('click', () => { S.sec = b.dataset.s || null; renderMenu(); $('#menu').scrollTop = 0; }));
+  $('#menu').querySelectorAll('.it[data-id]').forEach(b => b.addEventListener('click', () => addItem(ITEMS.find(i => i.id === b.dataset.id))));
+  $('#free').addEventListener('click', freeItem);
+}
+
+function addItem(it, note = ''){
+  const d = draft(S.table);
+  const ex = d.find(l => l.itemId === it.id && l.note === note && !l.custom);
+  if (ex) ex.qty++; else d.push({key: uid(), itemId: it.id, name: it.name, p: it.p, kind: it.kind, qty: 1, note});
+  saveDrafts(); renderMenu(); renderPanel();
+}
+
+function freeItem(){
+  let kind = S.g === 'speisen' ? 'food' : 'drink';
+  dialog(`<h3>Freier Eintrag</h3><input id="fn" placeholder="Was? z. B. Pommes extra" maxlength="60">
+    <input id="fp" inputmode="decimal" placeholder="Preis in € (optional), z. B. 3,50">
+    <div class="seg"><button data-k="food">Speise → Küche</button><button data-k="drink">Getränk / Sonstiges</button></div>
+    <div class="err" id="ferr"></div><div class="drow"><button class="btn" id="fc">Abbrechen</button><button class="btn pri" id="fo">Hinzufügen</button></div>`, box => {
+    const seg = () => box.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('on', b.dataset.k === kind));
+    box.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { kind = b.dataset.k; seg(); })); seg();
+    box.querySelector('#fc').addEventListener('click', closeDialog);
+    box.querySelector('#fo').addEventListener('click', () => {
+      const name = box.querySelector('#fn').value.trim(); const pr = parseFloat(box.querySelector('#fp').value.replace(',', '.')) || 0;
+      if (!name) { box.querySelector('#ferr').textContent = 'Bitte einen Namen eingeben.'; return; }
+      draft(S.table).push({key: uid(), itemId: null, custom: true, name, p: pr, kind, qty: 1, note: ''}); saveDrafts(); closeDialog(); renderMenu(); renderPanel();
+    });
+  });
+}
+
+function editNote(line){
+  const chips = NOTES[line.kind] || [];
+  dialog(`<h3>Notiz: ${esc(line.name)}</h3><div class="chips">${chips.map(c => `<button data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <textarea id="nt" rows="2" maxlength="120" placeholder="z. B. Belag: Thunfisch">${esc(line.note)}</textarea>
+    <div class="drow"><button class="btn" id="nc">Abbrechen</button><button class="btn pri" id="no">Speichern</button></div>`, box => {
+    const ta = box.querySelector('#nt');
+    box.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { ta.value = ta.value ? ta.value.replace(/\s*$/, '') + ', ' + b.dataset.c : b.dataset.c; }));
+    box.querySelector('#nc').addEventListener('click', closeDialog);
+    box.querySelector('#no').addEventListener('click', () => { line.note = ta.value.trim(); saveDrafts(); closeDialog(); renderPanel(); renderMenu(); });
+  });
+}
+
+function renderPanel(){
+  if (!S.table || !$('#pscroll')) return;
+  const t = S.table, d = draft(t), os = ordersOf(t);
+  const draftSum = d.reduce((s, l) => s + lineSum(l), 0);
+  const sentSum = os.flatMap(o => o.items).reduce((s, l) => s + lineSum(l), 0);
+  const scroll = $('#pscroll').scrollTop;
+  $('#pscroll').innerHTML = `<div class="ph"><h2>Neue Bestellung</h2><span>${d.reduce((s, l) => s + l.qty, 0)} Artikel</span></div>
+    ${d.length ? d.map(l => `<div class="row" data-k="${l.key}"><div class="qty"><button data-a="-" aria-label="weniger">−</button><b>${l.qty}</b><button data-a="+" aria-label="mehr">+</button></div>
+      <span class="nm">${esc(l.name)}${l.kind === 'food' ? '' : ' <span class="st g">Getränk</span>'}</span><span class="pr">${eur(lineSum(l))}</span>
+      <div class="note">${l.note ? '✎ ' + esc(l.note) : ''} <button class="notebtn" data-a="n">${l.note ? 'ändern' : '+ Notiz'}</button></div></div>`).join('')
+      : '<p class="empty">Artikel links antippen, um sie hinzuzufügen.</p>'}
+    <div class="sent"><div class="ph"><h2>Bereits bestellt</h2><span>${os.length ? eur(sentSum) : ''}</span></div>
+    ${os.length ? os.map(o => {
+      const hasFood = o.items.some(i => i.kind === 'food');
+      const st = !hasFood ? '' : o.kitchen === 'done' ? '<span class="st d">Essen fertig</span>' : '<span class="st k">in der Küche</span>';
+      return `<div class="round"><div class="rh"><span>${hm(o.createdAt)} Uhr</span>${st}</div>${o.items.map((i, ix) => `
+        <div class="srow ${i.served ? 'done' : ''}"><input type="checkbox" id="c${o.id}${ix}" data-o="${o.id}" data-i="${ix}" ${i.served ? 'checked' : ''}>
+        <label for="c${o.id}${ix}"><span>${i.qty}× ${esc(i.name)}${i.kind === 'drink' ? ' <span class="st g">Getränk</span>' : ''}</span>${i.note ? `<small>${esc(i.note)}</small>` : ''}</label></div>`).join('')}</div>`; }).join('')
+      : '<p class="empty">Noch nichts gesendet.</p>'}</div>`;
+  $('#pscroll').scrollTop = scroll;
+  $('#pfoot').innerHTML = `<div class="sum"><span>Neu: ${eur(draftSum)}</span><span>Tisch gesamt: <b>${eur(sentSum + draftSum)}</b></span></div>
+    <button class="btn pri" id="send" ${d.length ? '' : 'disabled'}>${d.some(l => l.kind === 'food') ? 'Senden – Speisen an Küche' : 'Bestellung speichern'}</button>
+    ${os.length ? '<button class="btn danger" id="close">Tisch abschließen (bezahlt)</button>' : ''}
+    <div class="fine">Nur zur Info – abkassiert wird über die Kasse.</div>`;
+  $('#pscroll').querySelectorAll('.row').forEach(r => r.addEventListener('click', e => {
+    const a = e.target.closest('button')?.dataset.a; if (!a) return; const l = d.find(x => x.key === r.dataset.k);
+    if (a === 'n') return editNote(l);
+    l.qty += a === '+' ? 1 : -1; if (l.qty < 1) d.splice(d.indexOf(l), 1); saveDrafts(); renderPanel(); renderMenu();
+  }));
+  $('#pscroll').querySelectorAll('.srow input').forEach(c => c.addEventListener('change', () => {
+    const o = Store.orders.find(x => x.id === c.dataset.o); if (!o) return;
+    const items = o.items.map((i, ix) => ix === +c.dataset.i ? {...i, served: c.checked} : i); Store.update(o.id, {items});
+  }));
+  $('#send').addEventListener('click', sendOrder);
+  $('#close')?.addEventListener('click', closeTable);
+}
+
+async function sendOrder(){
+  const t = S.table, d = draft(t); if (!d.length) return;
+  const items = d.map(l => ({name: l.name, p: l.p, qty: l.qty, note: l.note, kind: l.kind, served: false}));
+  const hasFood = items.some(i => i.kind === 'food');
+  $('#send').disabled = true;
+  try {
+    await Store.add({table: t, createdAt: Date.now(), items, kitchen: hasFood ? 'new' : 'none', closed: false});
+    S.drafts[t] = []; saveDrafts();
+    toast(hasFood ? `Tisch ${t}: Speisen an die Küche gesendet` : `Tisch ${t}: Bestellung gespeichert`, true);
+    S.table = null; renderTables();
+  } catch(e){ toast('Senden fehlgeschlagen – bitte nochmal versuchen.'); $('#send').disabled = false; }
+}
+
+function closeTable(){
+  const t = S.table, os = ordersOf(t);
+  const sum = os.flatMap(o => o.items).reduce((s, l) => s + lineSum(l), 0);
+  const cooking = os.some(o => o.kitchen === 'new');
+  dialog(`<h3>Tisch ${esc(t)} abschließen?</h3><p>Summe laut Bestellungen: <b>${eur(sum)}</b></p>
+    ${cooking ? '<p class="err">Achtung: Die Küche hat noch nicht alle Speisen dieses Tisches fertig gemeldet.</p>' : ''}
+    <p class="empty">Danach ist der Tisch wieder frei. Abkassieren bitte über die Kasse.</p>
+    <div class="drow"><button class="btn" id="cc">Abbrechen</button><button class="btn pri" id="co">Abschließen</button></div>`, box => {
+    box.querySelector('#cc').addEventListener('click', closeDialog);
+    box.querySelector('#co').addEventListener('click', async () => { await Store.closeTable(t); closeDialog(); S.drafts[t] = []; saveDrafts(); toast(`Tisch ${t} ist wieder frei`, true); S.table = null; renderTables(); });
+  });
+}
+
+// ======================= KÜCHE =======================
+const K = {known: null, undo: []};
+function renderKitchenShell(){
+  document.body.className = 'k';
+  $('#app').innerHTML = `${demoBar()}<div class="top"><span class="brand" style="color:#f3eadf">CAFÉ NOVA</span><h1>Küche</h1><span class="grow"></span><span id="kcount"></span><span class="clock" id="clock"></span></div>
+    <div class="bons" id="bons"></div><div class="kdone" id="done"></div>
+    <div class="start" id="start"><div><div class="brand" style="color:#f3eadf;font-size:40px">CAFÉ NOVA</div><p style="color:#a79a8b;font-size:18px">Küchenbildschirm – neue Bestellungen erscheinen hier mit Ton.</p>
+    <button class="btn ok" id="go">Küche starten</button></div></div>`;
+  $('#go').addEventListener('click', () => { unlockAudio(); beep([660]); keepAwake(); $('#start').remove(); });
+  renderKitchen();
+}
+function renderKitchen(){
+  if (!$('#bons')) return;
+  const open = Store.orders.filter(o => o.kitchen === 'new').sort((a, b) => a.createdAt - b.createdAt);
+  const ids = new Set(open.map(o => o.id));
+  const fresh = K.known ? open.filter(o => !K.known.has(o.id)) : [];
+  if (fresh.length) beep();
+  K.known = ids;
+  $('#kcount').textContent = open.length ? `${open.length} offen` : '';
+  $('#bons').innerHTML = open.length ? open.map(o => { const m = mins(o.createdAt), late = m >= LATE_MIN;
+    return `<article class="bon ${late ? 'late' : ''} ${fresh.includes(o) ? 'fresh' : ''}"><header><b>Tisch ${esc(o.table)}</b><span>${hm(o.createdAt)} Uhr<br>${m < 1 ? 'gerade eben' : 'vor ' + m + ' min'}</span></header>
+      <ul>${o.items.filter(i => i.kind === 'food').map(i => `<li>${i.qty}× ${esc(i.name)}${i.note ? `<i>→ ${esc(i.note)}</i>` : ''}</li>`).join('')}</ul>
+      <button class="btn ok" data-o="${o.id}">Fertig ✓</button></article>`; }).join('')
+    : '<div class="kempty">Keine offenen Bestellungen 🙂</div>';
+  $('#bons').querySelectorAll('[data-o]').forEach(b => b.addEventListener('click', () => {
+    const o = Store.orders.find(x => x.id === b.dataset.o); if (!o) return;
+    Store.update(o.id, {kitchen: 'done', doneAt: Date.now()}); K.undo.unshift(o.id); K.undo = K.undo.slice(0, 5);
+  }));
+  const und = K.undo.map(id => Store.orders.find(o => o.id === id)).filter(o => o && o.kitchen === 'done');
+  $('#done').innerHTML = und.length ? 'Zuletzt fertig: ' + und.map(o => `<button data-u="${o.id}">↩ Tisch ${esc(o.table)} zurückholen</button>`).join('') : '';
+  $('#done').querySelectorAll('[data-u]').forEach(b => b.addEventListener('click', () => { K.undo = K.undo.filter(x => x !== b.dataset.u); Store.update(b.dataset.u, {kitchen: 'new'}); }));
+}
+setInterval(() => { const c = $('#clock'); if (c) c.textContent = new Date().toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'}); }, 1000);
+setInterval(() => { if (isKitchen()) renderKitchen(); else if (!S.table && $('.tables')) renderTables(); }, 30000);
+
+// ======================= START =======================
+const isKitchen = () => location.hash === '#kueche';
+const prevDone = new Set();
+Store.on(orders => {
+  if (isKitchen()) return renderKitchen();
+  // Tablet: Hinweis, wenn die Küche etwas fertig meldet
+  for (const o of orders) if (o.kitchen === 'done' && !prevDone.has(o.id)) { if (prevDone.size || Started.once) { toast(`Tisch ${o.table}: Essen ist fertig!`, true); beep([988, 1319, 1568]); } }
+  prevDone.clear(); orders.filter(o => o.kitchen === 'done').forEach(o => prevDone.add(o.id)); Started.once = true;
+  if (S.table) renderPanel(); else if ($('.tables')) renderTables();
+});
+const Started = {once: false};
+function start(){
+  closeDialog();
+  if (isKitchen()) renderKitchenShell(); else { document.body.className = ''; S.table ? openTable(S.table) : renderTables(); }
+}
+window.addEventListener('hashchange', start);
+if (DEMO) { demoBackend(); start(); } else { firebaseBackend().catch(e => { $('#app').innerHTML = '<div class="login"><div class="dbox"><h3>Verbindung fehlgeschlagen</h3><p>Firebase konnte nicht geladen werden. Internet prüfen und Seite neu laden.</p></div></div>'; }); }
+</script>
+</body>
+</html>
