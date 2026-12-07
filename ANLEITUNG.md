@@ -73,7 +73,7 @@ dann startet die App wie eine normale App.
 
 ## Anpassen in `index.html` (ganz oben unter „EINSTELLUNGEN“)
 
-- **Tische:** `const TABLES = ['1', ... '14'];` – Namen ändern, hinzufügen (z. B. `'Terrasse 1'`, `'Außer Haus'`).
+- **Tische:** werden nicht vorgegeben. Über **„+ Neue Bestellung“** die Tischnummer eintippen (auch Text wie `Terrasse 2` geht). Über „Tisch … ändern“ kann ein Tisch umgesetzt oder mit einem anderen zusammengelegt werden.
 - **Speisekarte:** `const MENU = ...` – Einträge sind `[Nummer, Name, Preis]`.
   ⚠️ Die Preise stehen hier **und** in der Speisekarte (`cafenova-menu.github.io`). Bei Preisänderungen beide anpassen.
 - **Schnell-Notizen:** `const NOTES = ...`

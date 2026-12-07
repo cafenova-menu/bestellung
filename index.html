@@ -45,6 +45,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .tbl small{color:var(--soft);font-size:14px}
 .tbl.busy{border:2px solid var(--acc)}
 .tbl.ready{border:2px solid var(--ok);background:var(--okbg)}
+.tbl.new{border:2px dashed var(--acc);color:var(--acc);justify-content:center;align-items:center;text-align:center;font-weight:700;font-size:18px}
+.tbl.new b{font-size:46px;color:var(--acc)}
+.nobody{grid-column:1/-1;color:var(--soft);padding:10px 4px;font-size:15px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pad button{min-height:60px;font-size:26px;font-weight:500;border:1px solid var(--line);border-radius:12px;background:#fff}
+#tn{font-size:28px;text-align:center;font-weight:700;letter-spacing:.05em}
+.ttl{border:0;background:none;padding:4px 6px;border-radius:10px;display:flex;align-items:baseline;gap:8px}
+.ttl small{font:500 14px "DM Sans",sans-serif;color:var(--acc);text-decoration:underline}
 .tbl .tag{font-size:13px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--line)}
 .tbl.ready .tag{background:var(--ok);color:#fff}
 /* order screen */
@@ -153,8 +161,7 @@ body.k{background:#1b1815;color:#f3eadf}
 //    Solange hier null steht, läuft die App im Demo-Modus (Daten nur auf diesem Gerät).
 const FIREBASE_CONFIG = null;
 
-// 2) Tische: Namen der Tische. Einfach Einträge ändern, hinzufügen oder löschen.
-const TABLES = ['1','2','3','4','5','6','7','8','9','10','11','12','13','14'];
+// 2) Tische: werden nicht mehr vorgegeben – die Tischnummer wird bei „Neue Bestellung“ eingetippt.
 
 // 3) Ab wie vielen Minuten ein Bon in der Küche rot wird
 const LATE_MIN = 15;
@@ -275,16 +282,18 @@ function showLogin(doLogin){
 
 // ======================= KELLNER-TABLET =======================
 const S = {table: null, g: 'speisen', sec: null, q: '', drafts: ls.get('nova-drafts', {})};
-const saveDrafts = () => ls.set('nova-drafts', S.drafts);
+const saveDrafts = () => { for (const k in S.drafts) if (!S.drafts[k].length) delete S.drafts[k]; ls.set('nova-drafts', S.drafts); };
+const openTables = () => { const set = new Set(Store.orders.map(o => o.table)); for (const k in S.drafts) if (S.drafts[k].length) set.add(k); return [...set].sort((a, b) => a.localeCompare(b, 'de', {numeric: true})); };
 const draft = t => (S.drafts[t] = S.drafts[t] || []);
 const ordersOf = t => Store.orders.filter(o => o.table === t).sort((a, b) => a.createdAt - b.createdAt);
 const lineSum = l => l.canceled ? 0 : l.p * l.qty;
 const activeFood = o => o.items.filter(i => i.kind === 'food' && !i.canceled);
 
 function renderTables(){
+  const list = openTables();
   $('#app').innerHTML = `${demoBar()}<div class="top"><span class="brand">CAFÉ NOVA</span><span class="grow"></span>
-    ${Store.logout ? '<button class="btn" id="lo">Abmelden</button>' : ''}</div>
-    <div class="tables">${TABLES.map(t => {
+    ${Store.logout ? '<button class="btn" id="lo">Abmelden</button>' : ''}<button class="btn pri" id="nw">+ Neue Bestellung</button></div>
+    <div class="tables"><button class="tbl new" id="nw2"><b>+</b>Neue Bestellung</button>${list.length ? '' : '<p class="nobody">Gerade keine offenen Tische. Mit „+ Neue Bestellung“ geht’s los.</p>'}${list.map(t => {
       const os = ordersOf(t), d = draft(t);
       const open = os.flatMap(o => o.items).filter(i => !i.served && !i.canceled).reduce((s, i) => s + i.qty, 0);
       const ready = os.some(o => o.kitchen === 'done' && activeFood(o).some(i => !i.served));
@@ -294,17 +303,51 @@ function renderTables(){
       return `<button class="tbl ${cls}" data-t="${esc(t)}"><small>Tisch</small><b>${esc(t)}</b>
         <small>${os.length ? `${open} offen · seit ${mins(os[0].createdAt)} min` : d.length ? 'noch nicht gesendet' : 'frei'}</small>${tag}</button>`;
     }).join('')}</div>`;
-  $('#app').querySelectorAll('.tbl').forEach(b => b.addEventListener('click', () => { unlockAudio(); openTable(b.dataset.t); }));
+  $('#app').querySelectorAll('.tbl[data-t]').forEach(b => b.addEventListener('click', () => { unlockAudio(); openTable(b.dataset.t); }));
+  ['#nw', '#nw2'].forEach(id => $(id).addEventListener('click', () => { unlockAudio(); newOrder(); }));
   $('#lo')?.addEventListener('click', () => Store.logout());
+}
+
+function askTable(title, initial, done){
+  dialog(`<h3>${title}</h3><input id="tn" maxlength="20" autocomplete="off" inputmode="numeric" placeholder="z. B. 7" value="${esc(initial || '')}">
+    <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n => `<button data-n="${n}">${n}</button>`).join('')}<button data-n="del" aria-label="löschen">⌫</button><button data-n="0">0</button><button data-n="ok" class="btn pri">OK</button></div>
+    <div class="err" id="terr"></div><div class="drow"><button class="btn" id="tc">Abbrechen</button></div>`, box => {
+    const inp = box.querySelector('#tn');
+    const go = () => { const v = inp.value.replace(/^\s*tisch\s*/i, '').trim(); if (!v) { box.querySelector('#terr').textContent = 'Bitte eine Tischnummer eingeben.'; return; } closeDialog(); done(v); };
+    box.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => { const n = b.dataset.n;
+      if (n === 'ok') return go(); inp.value = n === 'del' ? inp.value.slice(0, -1) : inp.value + n; }));
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    box.querySelector('#tc').addEventListener('click', closeDialog);
+  });
+}
+
+function newOrder(){
+  askTable('Neue Bestellung – Tisch?', '', t => {
+    if (openTables().includes(t)) toast(`Tisch ${t} ist schon offen – die Bestellung wird ergänzt.`);
+    openTable(t);
+  });
+}
+
+function moveTable(){
+  const from = S.table;
+  askTable(`Tisch ${esc(from)} umsetzen auf …`, from, to => {
+    if (to === from) return;
+    const merge = openTables().includes(to);
+    for (const o of ordersOf(from)) Store.update(o.id, {table: to});
+    S.drafts[to] = [...(S.drafts[to] || []), ...draft(from)]; delete S.drafts[from]; saveDrafts();
+    toast(merge ? `Tisch ${from} mit Tisch ${to} zusammengelegt` : `Tisch ${from} heißt jetzt Tisch ${to}`, true);
+    openTable(to);
+  });
 }
 
 function openTable(t){
   S.table = t; S.q = ''; S.sec = null;
-  $('#app').innerHTML = `${demoBar()}<div class="top"><button class="btn" id="back">← Tische</button><h1>Tisch ${esc(t)}</h1><span class="grow"></span>
+  $('#app').innerHTML = `${demoBar()}<div class="top"><button class="btn" id="back">← Tische</button><button class="ttl" id="mv"><h1>Tisch ${esc(t)}</h1><small>ändern</small></button><span class="grow"></span>
     <div class="seg"><button data-g="speisen">Speisen</button><button data-g="getraenke">Getränke</button></div>
     <input class="search" id="q" type="search" placeholder="Suchen oder Nr." aria-label="Suchen"></div>
     <div class="order"><div class="menu" id="menu"></div><aside class="panel"><div class="pscroll" id="pscroll"></div><div class="pfoot" id="pfoot"></div></aside></div>`;
-  $('#back').addEventListener('click', () => { S.table = null; renderTables(); });
+  $('#back').addEventListener('click', () => { S.table = null; saveDrafts(); renderTables(); });
+  $('#mv').addEventListener('click', moveTable);
   $('#app').querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { S.g = b.dataset.g; S.sec = null; renderMenu(); }));
   $('#q').addEventListener('input', e => { S.q = e.target.value.trim().toLowerCase(); renderMenu(); });
   renderMenu(); renderPanel();
