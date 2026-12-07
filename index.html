@@ -294,7 +294,7 @@ function closeDialog(){ $('#dlg').classList.add('hide'); $('#dbox').innerHTML = 
 $('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') closeDialog(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDialog(); });
 const DEMO = !FIREBASE_CONFIG;
-const demoBar = () => DEMO ? '<div class="demo">Demo-Modus: Bestellungen werden nur in diesem Browser gespeichert. Zum Testen die Küche in einem zweiten Tab öffnen (Adresse mit #kueche).</div>' : '';
+const demoBar = () => DEMO ? '<div class="demo">Demo-Modus: Bestellungen werden nur in diesem Browser gespeichert. Zum Testen Küche (#kueche) und Theke (#theke) in weiteren Tabs öffnen.</div>' : '';
 
 function showLogin(doLogin){
   document.body.className = '';
@@ -312,7 +312,16 @@ const openTables = () => { const set = new Set(Store.orders.map(o => o.table)); 
 const draft = t => (S.drafts[t] = S.drafts[t] || []);
 const ordersOf = t => Store.orders.filter(o => o.table === t).sort((a, b) => a.createdAt - b.createdAt);
 const lineSum = l => l.canceled ? 0 : l.p * l.qty;
-const activeFood = o => o.items.filter(i => i.kind === 'food' && !i.canceled);
+const activeOf = (o, kind) => o.items.filter(i => i.kind === kind && !i.canceled);
+const activeFood = o => activeOf(o, 'food');
+// Stationen: wohin welche Artikel gehen
+const ST = {
+  food:  {field: 'kitchen', name: 'Küche', plural: 'Speisen',  doing: 'in der Küche', done: 'Essen fertig',    toast: 'Essen ist fertig!'},
+  drink: {field: 'bar',     name: 'Theke', plural: 'Getränke', doing: 'an der Theke', done: 'Getränke fertig', toast: 'Getränke sind fertig!'}
+};
+const stationOf = () => location.hash === '#kueche' ? 'food' : location.hash === '#theke' ? 'drink' : null;
+const readyKinds = o => ['food', 'drink'].filter(k => o[ST[k].field] === 'done' && activeOf(o, k).some(i => !i.served));
+const busy = o => ['food', 'drink'].some(k => o[ST[k].field] === 'new' && activeOf(o, k).length);
 
 function renderTables(){
   const list = openTables();
@@ -321,10 +330,10 @@ function renderTables(){
     <div class="tables"><button class="tbl new" id="nw2"><b>+</b>Neue Bestellung</button>${list.length ? '' : '<p class="nobody">Gerade keine offenen Tische. Mit „+ Neue Bestellung“ geht’s los.</p>'}${list.map(t => {
       const os = ordersOf(t), d = draft(t);
       const open = os.flatMap(o => o.items).filter(i => !i.served && !i.canceled).reduce((s, i) => s + i.qty, 0);
-      const ready = os.some(o => o.kitchen === 'done' && activeFood(o).some(i => !i.served));
-      const cooking = os.some(o => o.kitchen === 'new' && activeFood(o).length);
+      const rk = new Set(os.flatMap(readyKinds)), ready = rk.size > 0;
+      const cooking = os.some(busy);
       const cls = ready ? 'ready' : (os.length ? 'busy' : '');
-      const tag = ready ? '<span class="tag">Essen fertig!</span>' : cooking ? '<span class="tag">in der Küche</span>' : d.length ? '<span class="tag">Entwurf</span>' : '';
+      const tag = ready ? `<span class="tag">${rk.size > 1 ? 'Essen & Getränke fertig!' : rk.has('food') ? 'Essen fertig!' : 'Getränke fertig!'}</span>` : cooking ? '<span class="tag">in Arbeit</span>' : d.length ? '<span class="tag">Entwurf</span>' : '';
       return `<button class="tbl ${cls}" data-t="${esc(t)}"><small>Tisch</small><b>${esc(t)}</b>
         <small>${os.length ? `${open} offen · seit ${mins(os[0].createdAt)} min` : d.length ? 'noch nicht gesendet' : 'frei'}</small>${tag}</button>`;
     }).join('')}</div>`;
@@ -412,7 +421,7 @@ function freeItem(){
   let kind = S.g === 'speisen' ? 'food' : 'drink';
   dialog(`<h3>Freier Eintrag</h3><input id="fn" placeholder="Was? z. B. Pommes extra" maxlength="60">
     <input id="fp" inputmode="decimal" placeholder="Preis in € (optional), z. B. 3,50">
-    <div class="seg"><button data-k="food">Speise → Küche</button><button data-k="drink">Getränk / Sonstiges</button></div>
+    <div class="seg"><button data-k="food">Speise → Küche</button><button data-k="drink">Getränk → Theke</button></div>
     <div class="err" id="ferr"></div><div class="drow"><button class="btn" id="fc">Abbrechen</button><button class="btn pri" id="fo">Hinzufügen</button></div>`, box => {
     const seg = () => box.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('on', b.dataset.k === kind));
     box.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { kind = b.dataset.k; seg(); })); seg();
@@ -450,8 +459,8 @@ function renderPanel(){
       : '<p class="empty">Artikel links antippen, um sie hinzuzufügen.</p>'}
     <div class="sent"><div class="ph"><h2>Bereits bestellt</h2><span>${os.length ? eur(sentSum) : ''}</span></div>
     ${os.length ? os.map(o => {
-      const hadFood = o.items.some(i => i.kind === 'food'), hasFood = activeFood(o).length;
-      const st = !hadFood ? '' : !hasFood ? '<span class="st x">storniert</span>' : o.kitchen === 'done' ? '<span class="st d">Essen fertig</span>' : '<span class="st k">in der Küche</span>';
+      const st = ['food', 'drink'].filter(k => o.items.some(i => i.kind === k) && o[ST[k].field] && o[ST[k].field] !== 'none').map(k => {
+        const s = ST[k]; return !activeOf(o, k).length ? `<span class="st x">${s.plural} storniert</span>` : o[s.field] === 'done' ? `<span class="st d">${s.done}</span>` : `<span class="st k">${s.doing}</span>`; }).join(' ');
       return `<div class="round"><div class="rh"><span>${hm(o.createdAt)} Uhr</span>${st}</div>${o.items.map((i, ix) => `
         <div class="srow ${i.served ? 'done' : ''} ${i.canceled ? 'cx' : ''}">${i.canceled ? '<span class="x">✕</span>' : `<input type="checkbox" id="c${o.id}${ix}" data-o="${o.id}" data-i="${ix}" ${i.served ? 'checked' : ''} aria-label="serviert">`}
         <label ${i.canceled ? '' : `for="c${o.id}${ix}"`}><span>${i.qty}× ${esc(i.name)}${i.kind === 'drink' ? ' <span class="st g">Getränk</span>' : ''}${i.canceled ? ' <span class="st x">storniert</span>' : i.changed ? ' <span class="st c">geändert</span>' : ''}</span>${i.note ? `<small>${esc(i.note)}</small>` : ''}</label>
@@ -461,7 +470,7 @@ function renderPanel(){
   const nNew = d.reduce((s, l) => s + l.qty, 0), nSent = os.flatMap(o => o.items).filter(i => !i.canceled).reduce((s, i) => s + i.qty, 0);
   $('#cartbar').innerHTML = `<span class="cb1"><span>${nNew ? `${nNew} neu · ${eur(draftSum)}` : 'Noch nichts Neues'}</span><small>${nSent ? `${nSent} bereits bestellt · Tisch gesamt ${eur(sentSum + draftSum)}` : 'Tisch ' + esc(t)}</small></span><span class="cb2">${nNew ? 'Ansehen & senden ›' : 'Bestellung ›'}</span>`;
   $('#pfoot').innerHTML = `<div class="sum"><span>Neu: ${eur(draftSum)}</span><span>Tisch gesamt: <b>${eur(sentSum + draftSum)}</b></span></div>
-    <button class="btn pri" id="send" ${d.length ? '' : 'disabled'}>${d.some(l => l.kind === 'food') ? 'Senden – Speisen an Küche' : 'Bestellung speichern'}</button>
+    <button class="btn pri" id="send" ${d.length ? '' : 'disabled'}>${d.some(l => l.kind === 'food') && d.some(l => l.kind === 'drink') ? 'Senden – an Küche & Theke' : d.some(l => l.kind === 'food') ? 'Senden – Speisen an Küche' : d.length ? 'Senden – Getränke an Theke' : 'Senden'}</button>
     ${os.length ? '<button class="btn danger" id="close">Tisch abschließen (bezahlt)</button>' : ''}
     <div class="fine">Nur zur Info – abkassiert wird über die Kasse.</div>`;
   $('#pscroll').querySelectorAll('.row').forEach(r => r.addEventListener('click', e => {
@@ -481,9 +490,9 @@ function renderPanel(){
 function editSent(oid, ix){
   const o = Store.orders.find(x => x.id === oid); if (!o) return;
   const it = o.items[ix], food = it.kind === 'food';
-  const cooked = food && o.kitchen === 'done';   // Küche hat schon fertig gemeldet
+  const S2 = ST[it.kind], cooked = o[S2.field] === 'done';   // Küche/Theke hat schon fertig gemeldet
   let qty = it.qty;
-  const hint = !food ? 'Getränk – nur auf dem Tablet.' : cooked ? 'Die Küche hat das schon fertig gemeldet. Weniger oder Storno geht, für mehr Portionen bitte neu bestellen.' : 'Die Küche sieht die Änderung sofort.';
+  const hint = cooked ? `Die ${S2.name} hat das schon fertig gemeldet. Weniger oder Storno geht, für mehr bitte neu bestellen.` : `Die ${S2.name} sieht die Änderung sofort.`;
   dialog(`<h3>${esc(it.name)}</h3><p class="hint">${hint}</p>
     ${it.canceled ? '<p class="err">Dieser Artikel ist storniert.</p>' : `<div class="eqty"><button id="em" aria-label="weniger">−</button><b id="eq">${qty}</b><button id="ep" aria-label="mehr">+</button></div>
     ${cooked ? '' : `<div class="chips">${(NOTES[it.kind] || []).map(c => `<button data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div><textarea id="et" rows="2" maxlength="120" placeholder="Notiz">${esc(it.note)}</textarea>`}`}
@@ -497,12 +506,12 @@ function editSent(oid, ix){
     sync();
     const save = (patch, msg) => { const items = o.items.map((x, j) => j === ix ? {...x, ...patch, changed: true, changedAt: Date.now()} : x); Store.update(o.id, {items}); closeDialog(); toast(msg, true); };
     box.querySelector('#ec').addEventListener('click', closeDialog);
-    box.querySelector('#ex')?.addEventListener('click', () => save({canceled: true, served: false}, `${it.name} storniert` + (food && !cooked ? ' – Küche informiert' : '')));
+    box.querySelector('#ex')?.addEventListener('click', () => save({canceled: true, served: false}, `${it.name} storniert` + (!cooked ? ` – ${S2.name} informiert` : '')));
     box.querySelector('#er')?.addEventListener('click', () => save({canceled: false}, `${it.name} wiederhergestellt`));
     box.querySelector('#es')?.addEventListener('click', () => {
       const note = ta ? ta.value.trim() : it.note;
       if (qty === it.qty && note === it.note) return closeDialog();
-      save({qty, note}, `${it.name} geändert` + (food && !cooked ? ' – Küche informiert' : ''));
+      save({qty, note}, `${it.name} geändert` + (!cooked ? ` – ${S2.name} informiert` : ''));
     });
   });
 }
@@ -510,12 +519,12 @@ function editSent(oid, ix){
 async function sendOrder(){
   const t = S.table, d = draft(t); if (!d.length) return;
   const items = d.map(l => ({name: l.name, p: l.p, qty: l.qty, note: l.note, kind: l.kind, served: false}));
-  const hasFood = items.some(i => i.kind === 'food');
+  const hasFood = items.some(i => i.kind === 'food'), hasDrink = items.some(i => i.kind === 'drink');
   $('#send').disabled = true;
   try {
-    await Store.add({table: t, createdAt: Date.now(), items, kitchen: hasFood ? 'new' : 'none', closed: false});
+    await Store.add({table: t, createdAt: Date.now(), items, kitchen: hasFood ? 'new' : 'none', bar: hasDrink ? 'new' : 'none', closed: false});
     S.drafts[t] = []; saveDrafts();
-    toast(hasFood ? `Tisch ${t}: Speisen an die Küche gesendet` : `Tisch ${t}: Bestellung gespeichert`, true);
+    toast(`Tisch ${t}: gesendet an ` + [hasFood && 'Küche', hasDrink && 'Theke'].filter(Boolean).join(' & '), true);
     S.table = null; renderTables();
   } catch(e){ toast('Senden fehlgeschlagen – bitte nochmal versuchen.'); $('#send').disabled = false; }
 }
@@ -523,9 +532,9 @@ async function sendOrder(){
 function closeTable(){
   const t = S.table, os = ordersOf(t);
   const sum = os.flatMap(o => o.items).reduce((s, l) => s + lineSum(l), 0);
-  const cooking = os.some(o => o.kitchen === 'new' && activeFood(o).length);
+  const cooking = os.some(busy);
   dialog(`<h3>Tisch ${esc(t)} abschließen?</h3><p>Summe laut Bestellungen: <b>${eur(sum)}</b></p>
-    ${cooking ? '<p class="err">Achtung: Die Küche hat noch nicht alle Speisen dieses Tisches fertig gemeldet.</p>' : ''}
+    ${cooking ? '<p class="err">Achtung: Küche oder Theke haben noch nicht alles für diesen Tisch fertig gemeldet.</p>' : ''}
     <p class="empty">Danach ist der Tisch wieder frei. Abkassieren bitte über die Kasse.</p>
     <div class="drow"><button class="btn" id="cc">Abbrechen</button><button class="btn pri" id="co">Abschließen</button></div>`, box => {
     box.querySelector('#cc').addEventListener('click', closeDialog);
@@ -533,58 +542,68 @@ function closeTable(){
   });
 }
 
-// ======================= KÜCHE =======================
+// ======================= KÜCHE & THEKE =======================
+// Ein Bildschirm-Typ für beide Stationen: Küche (#kueche) zeigt Speisen, Theke (#theke) zeigt Getränke.
 const K = {known: null, sig: {}, undo: []};
-function renderKitchenShell(){
+function renderStationShell(kind){
+  const st = ST[kind];
+  K.known = null; K.sig = {}; K.undo = [];
   document.body.className = 'k';
-  $('#app').innerHTML = `${demoBar()}<div class="top"><span class="brand" style="color:#f3eadf">CAFÉ NOVA</span><h1>Küche</h1><span class="grow"></span><span id="kcount"></span><span class="clock" id="clock"></span></div>
+  $('#app').innerHTML = `${demoBar()}<div class="top"><span class="brand" style="color:#f3eadf">CAFÉ NOVA</span><h1>${st.name}</h1><span class="grow"></span><span id="kcount"></span><span class="clock" id="clock"></span></div>
     <div class="bons" id="bons"></div><div class="kdone" id="done"></div>
-    <div class="start" id="start"><div><div class="brand" style="color:#f3eadf;font-size:40px">CAFÉ NOVA</div><p style="color:#a79a8b;font-size:18px">Küchenbildschirm – neue Bestellungen erscheinen hier mit Ton.</p>
-    <button class="btn ok" id="go">Küche starten</button></div></div>`;
+    <div class="start" id="start"><div><div class="brand" style="color:#f3eadf;font-size:40px">CAFÉ NOVA</div><p style="color:#a79a8b;font-size:18px">${st.name}nbildschirm – neue ${st.plural} erscheinen hier mit Ton.</p>
+    <button class="btn ok" id="go">${st.name} starten</button></div></div>`;
   $('#go').addEventListener('click', () => { unlockAudio(); beep([660]); keepAwake(); $('#start').remove(); });
-  renderKitchen();
+  renderStation(kind);
 }
-function renderKitchen(){
+function renderStation(kind){
   if (!$('#bons')) return;
-  const open = Store.orders.filter(o => o.kitchen === 'new').sort((a, b) => a.createdAt - b.createdAt);
+  const st = ST[kind], f = st.field;
+  const open = Store.orders.filter(o => o[f] === 'new').sort((a, b) => a.createdAt - b.createdAt);
   const ids = new Set(open.map(o => o.id));
-  const sig = o => JSON.stringify(o.items.filter(i => i.kind === 'food').map(i => [i.qty, i.note, !!i.canceled]));
+  const sig = o => JSON.stringify(o.items.filter(i => i.kind === kind).map(i => [i.qty, i.note, !!i.canceled]));
   const fresh = K.known ? open.filter(o => !K.known.has(o.id) || K.sig[o.id] !== sig(o)) : [];
-  if (fresh.length) beep();
+  if (fresh.length) beep(kind === 'drink' ? [1047, 784] : [880, 1175]);
   K.known = ids; K.sig = Object.fromEntries(open.map(o => [o.id, sig(o)]));
   $('#kcount').textContent = open.length ? `${open.length} offen` : '';
   $('#bons').innerHTML = open.length ? open.map(o => { const m = mins(o.createdAt), late = m >= LATE_MIN;
     return `<article class="bon ${late ? 'late' : ''} ${fresh.includes(o) ? 'fresh' : ''}"><header><b>Tisch ${esc(o.table)}</b><span>${hm(o.createdAt)} Uhr<br>${m < 1 ? 'gerade eben' : 'vor ' + m + ' min'}</span></header>
-      <ul>${o.items.filter(i => i.kind === 'food').map(i => i.canceled
+      <ul>${o.items.filter(i => i.kind === kind).map(i => i.canceled
         ? `<li class="cx"><s>${i.qty}× ${esc(i.name)}</s><em>STORNO</em></li>`
         : `<li class="${i.changed ? 'ch' : ''}">${i.qty}× ${esc(i.name)}${i.changed ? '<em>GEÄNDERT</em>' : ''}${i.note ? `<i>→ ${esc(i.note)}</i>` : ''}</li>`).join('')}</ul>
-      <button class="btn ok" data-o="${o.id}">${activeFood(o).length ? 'Fertig ✓' : 'Storno gesehen ✓'}</button></article>`; }).join('')
-    : '<div class="kempty">Keine offenen Bestellungen 🙂</div>';
+      <button class="btn ok" data-o="${o.id}">${activeOf(o, kind).length ? 'Fertig ✓' : 'Storno gesehen ✓'}</button></article>`; }).join('')
+    : `<div class="kempty">Keine offenen ${st.plural} 🙂</div>`;
   $('#bons').querySelectorAll('[data-o]').forEach(b => b.addEventListener('click', () => {
     const o = Store.orders.find(x => x.id === b.dataset.o); if (!o) return;
-    Store.update(o.id, {kitchen: 'done', doneAt: Date.now()}); K.undo.unshift(o.id); K.undo = K.undo.slice(0, 5);
+    Store.update(o.id, {[f]: 'done', [f + 'DoneAt']: Date.now()}); K.undo.unshift(o.id); K.undo = K.undo.slice(0, 5);
   }));
-  const und = K.undo.map(id => Store.orders.find(o => o.id === id)).filter(o => o && o.kitchen === 'done');
+  const und = K.undo.map(id => Store.orders.find(o => o.id === id)).filter(o => o && o[f] === 'done');
   $('#done').innerHTML = und.length ? 'Zuletzt fertig: ' + und.map(o => `<button data-u="${o.id}">↩ Tisch ${esc(o.table)} zurückholen</button>`).join('') : '';
-  $('#done').querySelectorAll('[data-u]').forEach(b => b.addEventListener('click', () => { K.undo = K.undo.filter(x => x !== b.dataset.u); Store.update(b.dataset.u, {kitchen: 'new'}); }));
+  $('#done').querySelectorAll('[data-u]').forEach(b => b.addEventListener('click', () => { K.undo = K.undo.filter(x => x !== b.dataset.u); Store.update(b.dataset.u, {[f]: 'new'}); }));
 }
 setInterval(() => { const c = $('#clock'); if (c) c.textContent = new Date().toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'}); }, 1000);
-setInterval(() => { if (isKitchen()) renderKitchen(); else if (!S.table && $('.tables')) renderTables(); }, 30000);
+setInterval(() => { const k = stationOf(); if (k) renderStation(k); else if (!S.table && $('.tables')) renderTables(); }, 30000);
 
 // ======================= START =======================
-const isKitchen = () => location.hash === '#kueche';
 const prevDone = new Set();
 Store.on(orders => {
-  if (isKitchen()) return renderKitchen();
-  // Tablet: Hinweis, wenn die Küche etwas fertig meldet
-  for (const o of orders) if (o.kitchen === 'done' && activeFood(o).length && !prevDone.has(o.id)) { if (prevDone.size || Started.once) { toast(`Tisch ${o.table}: Essen ist fertig!`, true); beep([988, 1319, 1568]); } }
-  prevDone.clear(); orders.filter(o => o.kitchen === 'done').forEach(o => prevDone.add(o.id)); Started.once = true;
+  const k = stationOf();
+  if (k) return renderStation(k);
+  // Tablet: Hinweis, wenn Küche oder Theke etwas fertig meldet
+  const now = new Set();
+  for (const o of orders) for (const kind of ['food', 'drink']) {
+    const st = ST[kind]; if (o[st.field] !== 'done' || !activeOf(o, kind).length) continue;
+    const key = o.id + ':' + kind; now.add(key);
+    if (Started.once && !prevDone.has(key)) { toast(`Tisch ${o.table}: ${st.toast}`, true); beep([988, 1319, 1568]); }
+  }
+  prevDone.clear(); now.forEach(x => prevDone.add(x)); Started.once = true;
   if (S.table) renderPanel(); else if ($('.tables')) renderTables();
 });
 const Started = {once: false};
 function start(){
   closeDialog();
-  if (isKitchen()) renderKitchenShell(); else { document.body.className = ''; S.table ? openTable(S.table) : renderTables(); }
+  const k = stationOf();
+  if (k) renderStationShell(k); else { document.body.className = ''; S.table ? openTable(S.table) : renderTables(); }
 }
 window.addEventListener('hashchange', start);
 if (DEMO) { demoBackend(); start(); } else { firebaseBackend().catch(e => { $('#app').innerHTML = '<div class="login"><div class="dbox"><h3>Verbindung fehlgeschlagen</h3><p>Firebase konnte nicht geladen werden. Internet prüfen und Seite neu laden.</p></div></div>'; }); }

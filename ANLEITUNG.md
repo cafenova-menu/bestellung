@@ -3,7 +3,8 @@
 Die App besteht aus **einer Datei** (`index.html`):
 
 - **Tablet (Kellner):** `https://cafenova-menu.github.io/bestellung/`
-- **Küchenbildschirm:** `https://cafenova-menu.github.io/bestellung/#kueche`
+- **Küchenbildschirm (Speisen):** `https://cafenova-menu.github.io/bestellung/#kueche`
+- **Thekenbildschirm (Getränke):** `https://cafenova-menu.github.io/bestellung/#theke`
 
 Solange in `index.html` `const FIREBASE_CONFIG = null;` steht, läuft die App im **Demo-Modus**
 (alles nur im selben Browser). Für den echten Betrieb mit zwei Geräten braucht ihr Firebase.
@@ -26,9 +27,10 @@ Solange in `index.html` `const FIREBASE_CONFIG = null;` steht, läuft die App im
 
 1. Links **Build → Authentication → Jetzt starten**.
 2. Unter **Anmeldemethode** → **E-Mail/Passwort** aktivieren → Speichern.
-3. Reiter **Nutzer** → **Nutzer hinzufügen** – zwei Konten anlegen:
+3. Reiter **Nutzer** → **Nutzer hinzufügen** – drei Konten anlegen:
    - `tablet@cafenova.de` + Passwort
    - `kueche@cafenova.de` + Passwort
+   - `theke@cafenova.de` + Passwort
 
    Die Adressen müssen nicht echt sein. Wenn du andere nimmst, musst du sie auch in den Regeln (Schritt 2.4) ändern.
    Nimm **sichere, eigene Passwörter** – damit kommt man an die Bestellungen.
@@ -68,6 +70,8 @@ dann startet die App wie eine normale App.
 
 **Küche:** Adresse mit `#kueche` öffnen → mit `kueche@…` anmelden → **„Küche starten“** antippen
 (nötig, damit der Ton funktioniert) → Bildschirm-Sperre / Auto-Sperre am Gerät ausschalten.
+
+**Theke:** Adresse mit `#theke` öffnen → mit `theke@…` anmelden → **„Theke starten“** antippen → Auto-Sperre ausschalten.
 
 ---
 
