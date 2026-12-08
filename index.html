@@ -105,6 +105,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .eqty button:disabled{opacity:.3}
 .hint{font-size:14px;color:var(--soft);margin:0}
 .exl{font-size:13px;font-weight:700;color:var(--soft);margin-bottom:-4px}
+.exl span{font-weight:400}
 .chips.ex button.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .pfoot{border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px;background:var(--card)}
 .sum{display:flex;justify-content:space-between;font-size:15px;color:var(--soft)}
@@ -199,12 +200,17 @@ const NOTES = {
   drink: ['ohne Eis','wenig Eis','kalt','warm','ohne Sahne','mit Sahne','extra heiß','zum Mitnehmen']
 };
 
-// 4b) Extras mit Aufpreis – erscheinen beim Antippen von „Notiz / Extra“ und werden zum Preis addiert.
-//     sec = Kategorien, only = (optional) nur bei diesen Artikeln, items = [Name, Aufpreis]
+// 4b) Auswahl & Extras – erscheinen beim Antippen von „Notiz / Extra“. Aufpreise werden zum Preis addiert (0 = gratis).
+//     label = Überschrift, sec = Kategorien, only = (optional) nur bei diesen Artikeln,
+//     one = true → nur EINE Auswahl möglich, items = [Name, Aufpreis]
 const EXTRAS = [
-  {sec: ['Landbrote'], items: [['+ 2 Spiegeleier', 4], ['+ 2 Rührei', 4]]},
-  {sec: ['Waffeln & Croissants'], only: ['Waffel'], items: [['+ Nutella', 1], ['+ Beerengrütze', .5], ['+ Sahne', .5], ['+ Vanilleeis', .5]]},
-  {sec: ['Kaffee', 'Kaffee auf Eis', 'Kaffeekreationen', 'Matcha'], items: [['+ Hafermilch', .5], ['+ Laktosefreie Milch', .5], ['+ Kokosmilch', .5], ['+ Sirup Vanille', .5], ['+ Sirup Karamell', .5], ['+ Sirup Haselnuss', .5]]}
+  {label: 'Extras', sec: ['Landbrote'], items: [['+ 2 Spiegeleier', 4], ['+ 2 Rührei', 4]]},
+  {label: 'Toppings', sec: ['Waffeln & Croissants'], only: ['Waffel'], items: [['Sahne', .5], ['Vanilleeis', .5], ['Nutella', 1], ['Beerengrütze', .5], ['Puderzucker', 0]]},
+  {label: 'Soßen & Zutaten', sec: ['Panini'], items: [['Zwiebeln', 0], ['Tomaten', 0], ['scharfe Soße', 0], ['Knoblauchsoße', 0], ['Joppie-Soße', 0]]},
+  {label: 'Soßen & Zutaten', sec: ['Baguette'], items: [['Zwiebeln', 0], ['scharfe Soße', 0], ['Knoblauchsoße', 0], ['Joppie-Soße', 0]]},
+  {label: 'Remoulade oder Butter?', sec: ['Brötchen'], one: true, items: [['Remoulade', 0], ['Butter', 0]]},
+  {label: 'Milch', sec: ['Kaffee', 'Kaffee auf Eis', 'Kaffeekreationen', 'Matcha'], one: true, items: [['+ Hafermilch', .5], ['+ Laktosefreie Milch', .5], ['+ Kokosmilch', .5]]},
+  {label: 'Sirup', sec: ['Kaffee', 'Kaffee auf Eis', 'Kaffeekreationen', 'Matcha'], items: [['+ Sirup Vanille', .5], ['+ Sirup Karamell', .5], ['+ Sirup Haselnuss', .5]]}
 ];
 
 // 5) Speisekarte: [Nummer, Name, Preis]. Nummer darf leer ('') sein.
@@ -323,8 +329,9 @@ const ordersOf = t => Store.orders.filter(o => o.table === t).sort((a, b) => a.c
 const exSum = l => (l.extras || []).reduce((s, e) => s + e.p, 0);
 const lineSum = l => l.canceled ? 0 : (l.p + exSum(l)) * l.qty;
 const details = l => [(l.extras || []).map(e => e.name).join(', '), l.note].filter(Boolean).join(' · ');
-const extrasFor = itemId => { const it = ITEMS.find(i => i.id === itemId); if (!it) return [];
-  return EXTRAS.filter(x => x.sec.includes(it.sec) && (!x.only || x.only.includes(it.name))).flatMap(x => x.items.map(([name, p]) => ({name, p}))); };
+const extraGroups = itemId => { const it = ITEMS.find(i => i.id === itemId); if (!it) return [];
+  return EXTRAS.filter(x => x.sec.includes(it.sec) && (!x.only || x.only.includes(it.name))).map(x => ({label: x.label, one: !!x.one, items: x.items.map(([name, p]) => ({name, p}))})); };
+const extrasFor = itemId => extraGroups(itemId).flatMap(g => g.items);
 const activeOf = (o, kind) => o.items.filter(i => i.kind === kind && !i.canceled);
 const activeFood = o => activeOf(o, 'food');
 // Stationen: wohin welche Artikel gehen
@@ -449,15 +456,19 @@ function freeItem(){
 
 // Extras (mit Aufpreis) + Schnell-Notizen + Freitext – genutzt beim Entwurf und beim Bearbeiten
 function noteFields(kind, itemId, extras, note){
-  const ex = extrasFor(itemId), sel = new Set((extras || []).map(e => e.name));
-  return `${ex.length ? `<div class="exl">Extras mit Aufpreis</div><div class="chips ex">${ex.map(e => `<button data-x="${esc(e.name)}" data-p="${e.p}" class="${sel.has(e.name) ? 'on' : ''}">${esc(e.name)} · ${eur(e.p)}</button>`).join('')}</div>` : ''}
+  const sel = new Set((extras || []).map(e => e.name));
+  return `${extraGroups(itemId).map((g, gi) => `<div class="exl">${esc(g.label)}${g.one ? ' <span>(eins wählen)</span>' : ''}</div><div class="chips ex">${g.items.map(e =>
+      `<button data-x="${esc(e.name)}" data-p="${e.p}" data-g="${gi}" data-one="${g.one ? 1 : ''}" class="${sel.has(e.name) ? 'on' : ''}">${esc(e.name)}${e.p ? ' · +' + eur(e.p) : ''}</button>`).join('')}</div>`).join('')}
     <div class="exl">Notiz</div><div class="chips">${(NOTES[kind] || []).map(c => `<button data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <textarea id="nt" rows="2" maxlength="120" placeholder="z. B. Belag: Thunfisch">${esc(note)}</textarea>`;
 }
 function bindNoteFields(box){
   const ta = box.querySelector('#nt');
   box.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { ta.value = ta.value ? ta.value.replace(/\s*$/, '') + ', ' + b.dataset.c : b.dataset.c; }));
-  box.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', () => b.classList.toggle('on')));
+  box.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.one && !b.classList.contains('on')) box.querySelectorAll(`[data-x][data-g="${b.dataset.g}"]`).forEach(x => x.classList.remove('on'));
+    b.classList.toggle('on');
+  }));
   return () => ({note: ta.value.trim(), extras: [...box.querySelectorAll('[data-x].on')].map(b => ({name: b.dataset.x, p: +b.dataset.p}))});
 }
 function editNote(line){
@@ -478,7 +489,7 @@ function renderPanel(){
   $('#pscroll').innerHTML = `<div class="ph"><h2>Neue Bestellung</h2><span>${d.reduce((s, l) => s + l.qty, 0)} Artikel</span></div>
     ${d.length ? d.map(l => `<div class="row" data-k="${l.key}"><div class="qty"><button data-a="-" aria-label="weniger">−</button><b>${l.qty}</b><button data-a="+" aria-label="mehr">+</button></div>
       <span class="nm">${esc(l.name)}${l.kind === 'food' ? '' : ' <span class="st g">Getränk</span>'}</span><span class="pr">${eur(lineSum(l))}</span>
-      <div class="note">${details(l) ? '✎ ' + esc(details(l)) : ''} <button class="notebtn" data-a="n">${details(l) ? 'ändern' : (extrasFor(l.itemId).length ? '+ Notiz / Extra' : '+ Notiz')}</button></div></div>`).join('')
+      <div class="note">${details(l) ? '✎ ' + esc(details(l)) : ''} <button class="notebtn" data-a="n">${details(l) ? 'ändern' : (extrasFor(l.itemId).length ? '+ Notiz / Auswahl' : '+ Notiz')}</button></div></div>`).join('')
       : '<p class="empty">Artikel links antippen, um sie hinzuzufügen.</p>'}
     <div class="sent"><div class="ph"><h2>Bereits bestellt</h2><span>${os.length ? eur(sentSum) : ''}</span></div>
     ${os.length ? os.map(o => {
